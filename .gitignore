@@ -28,6 +28,7 @@ device_id.txt
 /build/
 /bin/
 /veritonfi
+/veritonfi-386
 *.exe
 *.test
 *.out

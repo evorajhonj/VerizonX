@@ -2,7 +2,7 @@
 
 # VerizonX
 
-A Piso WiFi gateway for an **x86-64 mini PC** with two network interfaces. Customers buy time with coins or vouchers and can pause a paid session. The admin dashboard shows sales, connected devices, bandwidth and system health.
+A Piso WiFi gateway for a **32-bit or 64-bit x86 mini PC** with two network interfaces. Customers buy time with coins or vouchers and can pause a paid session. The admin dashboard shows sales, connected devices, bandwidth and system health.
 
 The Go binary embeds the portal, admin UI and SQLite schema. It creates `VerizonX.db` on first boot. No Node.js or PHP service is needed.
 
@@ -48,11 +48,19 @@ bash build_openwrt_25_12_6.sh
 (cd dist/lite && sha256sum -c SHA256SUMS)
 ```
 
-The internal binary name is `veritonfi`. Build settings come from `defaults/`, not the operator’s local configuration. Do not run the appliance binary on your workstation: its normal startup configures the network and firewall.
+For **32-bit x86** (Pentium 4 class with SSE2, not ARM), use the same x86-64 Linux build host and replace the last three commands with:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=386 GO386=sse2 go build -buildvcs=false -trimpath -ldflags="-s -w" -o veritonfi-386 .
+bash build_openwrt_25_12_6.sh x86-32
+(cd dist/lite/x86-32 && sha256sum -c SHA256SUMS)
+```
+
+Both targets install the binary as `veritonfi`. Build settings come from `defaults/`, not the operator’s local configuration. Do not run the appliance binary on your workstation: its normal startup configures the network and firewall.
 
 ## First boot
 
-1. In `dist/lite/`, choose the **UEFI** or **BIOS** image to match the mini PC. Extract the `.img.gz` and flash the image to a dedicated boot drive. **This erases the selected drive.** Keep the drive installed.
+1. Choose **x86-64** in `dist/lite/` for modern mini PCs or **x86-32** in `dist/lite/x86-32/` for older hardware. For legacy boot use **BIOS**. For **UEFI**, match the firmware: x64 requires the 64-bit image and IA32 requires the 32-bit image, even on a 64-bit CPU. Extract the `.img.gz` and flash the image to a dedicated boot drive. **This erases the selected drive.** Keep the drive installed.
 2. Connect the network adapters before boot. The first detected built-in Ethernet port is normally WAN. For LAN use the second built-in port, or the UE306 if there is only one. Check the console; option **[4]** swaps the ports. Keep the ISP network separate from `10.0.0.0/24`.
 3. Set the trusted laptop to DHCP. Within 15 minutes open [Admin setup](http://10.0.0.1:100/admin). The first LAN client to complete setup owns the account. Choose a username and a unique password of at least 15 characters. There is no factory password.
 4. Sign in, leave WAN web access off and use an isolated network for administration. HTTP is unencrypted. Restart an unclaimed unit if the setup window expires.

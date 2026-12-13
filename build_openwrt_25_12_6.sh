@@ -5,10 +5,34 @@ SRC_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 cd -- "$SRC_DIR"
 
 OPENWRT_VER="25.12.6"
-IB_DIR="openwrt-imagebuilder-${OPENWRT_VER}-x86-64.Linux-x86_64"
-IB_URL="https://downloads.openwrt.org/releases/${OPENWRT_VER}/targets/x86/64/${IB_DIR}.tar.zst"
+arch="${1:-x86-64}"
+DIST_DIR="$SRC_DIR/dist/lite"
+case "$arch" in
+    x86-64)
+        target=64
+        binary=veritonfi
+        elf=02013e00
+        IB_SHA=a792e29bd2233cda67a0823030bfb53c0b61fbb3836b2063e88adf89730d563b
+        ;;
+    x86-32)
+        target=generic
+        binary=veritonfi-386
+        elf=01010300
+        IB_SHA=39594039b9ad3e0f14e9ddd8928b2831f4e73add2556ee6dbca7cccd52ca25cb
+        DIST_DIR="$DIST_DIR/$arch"
+        ;;
+    *) echo "Usage: $0 [x86-64|x86-32]" >&2; exit 2 ;;
+esac
+
+header="$(od -An -tx1 -N20 "$binary" | tr -d ' \n')"
+if [[ "${header:0:8}" != 7f454c46 || "${header:8:4}${header:36:4}" != "$elf" ]]; then
+    echo "Expected a Linux $arch executable at $SRC_DIR/$binary" >&2
+    exit 1
+fi
+
+IB_DIR="openwrt-imagebuilder-${OPENWRT_VER}-x86-${target}.Linux-x86_64"
+IB_URL="https://downloads.openwrt.org/releases/${OPENWRT_VER}/targets/x86/${target}/${IB_DIR}.tar.zst"
 WORK_ROOT="${VERITONFI_WORK_ROOT:-$HOME/.cache/veritonfi-imagebuilder}"
-DIST_DIR="${SRC_DIR}/dist/lite"
 
 mkdir -p "$WORK_ROOT" "$DIST_DIR"
 command -v sgdisk >/dev/null || { echo "Install gdisk to verify UEFI images." >&2; exit 1; }
@@ -20,13 +44,13 @@ cp -R "$SRC_DIR/openwrt_overlay/etc/." "$STAGE/etc/"
 cp -R "$SRC_DIR/openwrt_overlay/usr/." "$STAGE/usr/"
 install -d "$STAGE/usr/share/licenses/VerizonX"
 install -m 644 "$SRC_DIR"/{LICENSE,THIRD_PARTY.md} "$SRC_DIR/portal/assets/OFL.txt" "$STAGE/usr/share/licenses/VerizonX/"
-install -m 755 "$SRC_DIR/veritonfi" "$STAGE/opt/veritonfi/veritonfi"
+install -m 755 "$SRC_DIR/$binary" "$STAGE/opt/veritonfi/veritonfi"
 cp "$SRC_DIR"/defaults/{sqm_settings,port_priority}.json "$STAGE/opt/veritonfi/configs/"
 cat <<EOF > "$STAGE/etc/veritonfi/build.json"
 {
   "x86_drivers": 1,
   "veritonfi": "v1.0.0",
-  "target": "x86/64",
+  "target": "x86/${target}",
   "profile": "generic"
 }
 EOF
@@ -35,7 +59,7 @@ chmod 755 "$STAGE/etc/init.d/veritonfi" "$STAGE/etc/uci-defaults/99-veritonfi-se
 cd -- "$WORK_ROOT"
 if [ ! -d "$IB_DIR" ]; then
     curl -fL --retry 3 -O "$IB_URL"
-    echo "a792e29bd2233cda67a0823030bfb53c0b61fbb3836b2063e88adf89730d563b  ${IB_DIR}.tar.zst" | sha256sum -c -
+    echo "$IB_SHA  ${IB_DIR}.tar.zst" | sha256sum -c -
     tar --zstd -xf "${IB_DIR}.tar.zst"
 fi
 
@@ -86,8 +110,8 @@ make -C "$IB_DIR" image \
     FILES="$STAGE" \
     ROOTFS_PARTSIZE="256"
 
-OUT_BIN="$IB_DIR/bin/targets/x86/64"
-IMAGE="$OUT_BIN/openwrt-${OPENWRT_VER}-x86-64-generic-squashfs-combined"
+OUT_BIN="$IB_DIR/bin/targets/x86/${target}"
+IMAGE="$OUT_BIN/openwrt-${OPENWRT_VER}-x86-${target}-generic-squashfs-combined"
 gzip -t "$IMAGE-efi.img.gz" "$IMAGE.img.gz"
 UEFI_RAW="$(mktemp "$WORK_ROOT/uefi.XXXXXXXX")"
 trap 'rm -f -- "$UEFI_RAW"; rm -rf -- "$STAGE"' EXIT
@@ -95,8 +119,8 @@ gzip -dc "$IMAGE-efi.img.gz" > "$UEFI_RAW"
 [[ -f "$UEFI_RAW" && ! -L "$UEFI_RAW" ]] || exit 1
 sgdisk -e -t 1:ef00 "$UEFI_RAW"
 sgdisk -v "$UEFI_RAW"
-gzip -n -9 -c "$UEFI_RAW" > "$DIST_DIR/VerizonX-Lite-x86-64-UEFI.img.gz"
-cp -f "$IMAGE.img.gz" "$DIST_DIR/VerizonX-Lite-x86-64-BIOS.img.gz"
-gzip -t "$DIST_DIR"/VerizonX-Lite-x86-64-{UEFI,BIOS}.img.gz
-(cd "$DIST_DIR" && sha256sum VerizonX-Lite-x86-64-{UEFI,BIOS}.img.gz > SHA256SUMS)
-echo "[VerizonX] Hotspot OS x86-64 images exported to ${DIST_DIR}/"
+gzip -n -9 -c "$UEFI_RAW" > "$DIST_DIR/VerizonX-Lite-${arch}-UEFI.img.gz"
+cp -f "$IMAGE.img.gz" "$DIST_DIR/VerizonX-Lite-${arch}-BIOS.img.gz"
+gzip -t "$DIST_DIR"/VerizonX-Lite-${arch}-{UEFI,BIOS}.img.gz
+(cd "$DIST_DIR" && sha256sum VerizonX-Lite-${arch}-{UEFI,BIOS}.img.gz > SHA256SUMS)
+echo "[VerizonX] Hotspot OS $arch images exported to ${DIST_DIR}/"

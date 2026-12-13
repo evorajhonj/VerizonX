@@ -23,7 +23,6 @@ type consoleFontOp struct {
 	Width     uint32
 	Height    uint32
 	CharCount uint32
-	_         uint32
 	Data      uintptr
 }
 
@@ -35,7 +34,6 @@ type unimapInit struct {
 
 type unimapDesc struct {
 	EntryCount uint16
-	_          [6]byte
 	Entries    uintptr
 }
 
