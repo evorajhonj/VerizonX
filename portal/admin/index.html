@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" href="/assets/VerizonX.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VerizonX Admin</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/monitor.js" defer></script>
+  <script src="/admin/modules.js" defer></script>
+  <script src="/admin/admin.js" defer></script>
+  <script type="application/json" id="initialSales">{{.Sales}}</script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8Z"/></symbol>
+    <symbol id="i-sales" viewBox="0 0 24 24"><path d="M4 3v17h17 M8 15v-4m5 4V5m5 10V8"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9m-6 0h6v6"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2ZM15 5v2m0 4v2m0 4v2"/></symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 9h10M9 15h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3Zm9-4 5-5"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Zm3 16h2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 3.5 6v6q0 6 8.5 10 8.5-4 8.5-10V6ZM9 12l2 2 4-4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path d="M5 3h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Zm0 11h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM7 6.5h.1M7 17.5h.1"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 4M3 14l3 4a8.5 8.5 0 0 0 14-3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-7M15 3h6v6m0-6L10 14"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 3H5q-2 0-2 2v14q0 2 2 2h5m-1-9h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm2-3v6m10-6v6M3 11h18"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M21 9V7H6a2 2 0 0 1 0-4h12v4M4 5v14a2 2 0 0 0 2 2h15v-5m1-5v5h-5a2.5 2.5 0 0 1 0-5Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 20v-1q0-4 4-4h6q4 0 4 4v1M17 4a4 4 0 0 1 0 8m1 3q4 0 4 4v1"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.7 4.7 0 0 1 6 0M12 20h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10m-6-7a9 9 0 1 0 12 0"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h12v12H9z M5 16H3V3h13v2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l4 2"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M21 6a6 6 0 0 1-7 8L7 21a3 3 0 0 1-4-4l7-7a6 6 0 0 1 8-7l-4 4 3 3Z"/></symbol>
+    <symbol id="i-router" viewBox="0 0 24 24"><path d="M3 13h18v7H3zM6 16.5h.2m3 0h.2M17 13V8M6 8q3-3 6 0m-9-4q6-5 12 0"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><path d="M8 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM14 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM6 7v4h12V7m-6 4v6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7m8-10v5l4 2"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4h4v6H9zM13 14h4v6h-4z"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="M3 4h15v7H3zM18 7h3v7h-9v3m-1 0h2v5h-2z"/></symbol>
+    <symbol id="i-rail" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+    <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 13V5a2 2 0 0 1 4 0v8a4.5 4.5 0 1 1-4 0ZM12 18v-2"/></symbol>
+  </svg>
+  <div id="shade" hidden></div>
+  <aside id="sidebar">
+    <div class="brand-row"><div class="brand"><svg viewBox="0 0 44 44" aria-hidden="true"><image href="/assets/VerizonX.svg" width="44" height="44"/></svg><div><strong>Verizon<span>X</span></strong></div></div>
+      <button id="closeNav" class="mobile" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <nav aria-label="Administration">
+      <h3>Workspace</h3>
+      <button data-page="dashboard"><svg class="icon" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</button>
+      <button data-page="sales"><svg class="icon" aria-hidden="true"><use href="#i-sales"/></svg>Sales inventory</button>
+      <h3>Piso WiFi</h3>
+      <button data-page="rates"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Timer rates</button>
+      <button data-page="slot"><svg class="icon" aria-hidden="true"><use href="#i-coins"/></svg>Coin slot</button>
+      <button data-page="vouchers"><svg class="icon" aria-hidden="true"><use href="#i-ticket"/></svg>Voucher generator</button>
+      <button data-page="print"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg>Voucher template</button>
+      <h3>Customers</h3>
+      <button data-page="users"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Active sessions</button>
+      <button data-page="mac"><svg class="icon" aria-hidden="true"><use href="#i-branch"/></svg>MAC control</button>
+      <h3>Network</h3>
+      <details><summary><svg class="icon" aria-hidden="true"><use href="#i-router"/></svg>Interfaces<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary><button data-page="interfaces">All interfaces</button><button data-page="wan">WAN Overview</button><button data-page="vlan">VLAN</button></details>
+      <button data-page="qos"><svg class="icon" aria-hidden="true"><use href="#i-speed"/></svg>Speed limiter</button>
+      <details><summary><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg>Network tools<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary><button data-page="speedtest">Speed test</button><button data-page="sites">Site Blocking</button><button data-page="garden">Walled Garden</button><button data-page="graph">Bandwidth graph</button></details>
+      <h3>Settings</h3>
+      <button data-page="portal"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Portal settings</button>
+      <button data-page="design"><svg class="icon" aria-hidden="true"><use href="#i-brush"/></svg>Portal design</button>
+      <button data-page="status"><svg class="icon" aria-hidden="true"><use href="#i-pulse"/></svg>System status</button>
+      <button data-page="logs"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>System logs</button>
+      <button data-page="system"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Backup &amp; restore</button>
+      <button data-page="maintenance"><svg class="icon" aria-hidden="true"><use href="#i-tool"/></svg>Maintenance</button>
+    </nav>
+    <div class="account">
+      <span class="avatar">A</span><strong title="{{.User}}">{{.User}}</strong>
+      <form method="post" action="/admin/logout"><button title="Sign out" aria-label="Sign out"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg></button></form>
+    </div>
+  </aside>
+  <dialog id="pageSearch" aria-label="Search admin pages">
+    <div><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="query" aria-label="Search pages" placeholder="Search pages" autocomplete="off" autofocus><button id="closeSearch" aria-label="Close search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div id="results"></div>
+  </dialog>
+  <main>
+    <header>
+      <button id="openNav" class="mobile" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <button id="collapse" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#i-rail"/></svg></button>
+      <div class="crumb"><span id="groupName">Overview</span><span aria-hidden="true">/</span><span id="crumbTitle">Dashboard</span></div>
+      <div class="toolbar">
+        <button id="searchMenu" title="Search pages (/)" aria-label="Search pages" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd>/</kbd></button>
+        <a href="/" target="_blank" rel="noopener" aria-label="Open client portal" title="Client portal"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+        <button class="round" id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle theme"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <button class="round" id="btnRefreshAll" title="Refresh" aria-label="Refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+        <button class="round" id="powerMenu" data-go="maintenance" title="Power controls" aria-label="Power controls"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg></button>
+        <button class="round" id="toggleStatus" title="Toggle system panel" aria-controls="healthHost" aria-expanded="true" aria-label="Toggle system panel"><svg class="icon" aria-hidden="true"><use href="#i-rail"/></svg></button>
+      </div>
+    </header>
+    <div class="page-title"><h1 id="heading">Dashboard</h1><div class="date-line"><span id="today">{{.Date}}</span><span id="feed" role="status" hidden></span></div></div>
+    <div id="loadError" role="alert" hidden></div>
+    <section id="dashboard" class="page">
+      <div class="stats">
+        <article><span>Today’s sales</span><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><strong id="kpiToday">₱{{printf "%.2f" .Sales.Today}}</strong></article>
+        <article><span>Weekly sales</span><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><strong id="kpiWeek">₱{{printf "%.2f" .Sales.Week}}</strong></article>
+        <article><span>Monthly sales</span><svg class="icon" aria-hidden="true"><use href="#i-sales"/></svg><strong id="kpiMonth">₱{{printf "%.2f" .Sales.Month}}</strong></article>
+        <article><span>Yearly sales</span><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><strong id="kpiYear">₱{{printf "%.2f" .Sales.Year}}</strong></article>
+      </div>
+      <div id="graphHost"></div>
+      <div class="dashboard-grid">
+          <div id="trafficHost">
+            <article id="traffic">
+              <div class="section-title"><h2>Bandwidth usage</h2><button class="link" data-go="graph" aria-label="Expand bandwidth graph" title="Expand bandwidth graph"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></button></div>
+              <div id="ports"></div>
+              <div class="legend">
+                <span class="down">Download <b id="rx">—</b></span>
+                <span class="up">Upload <b id="tx">—</b></span>
+                <small id="live"></small>
+              </div>
+              <div id="bandwidth"></div>
+              <div class="totals">Total bandwidth <span id="rxTotal">↓ —</span><span id="txTotal">↑ —</span></div>
+            </article>
+          </div>
+          <article id="mix">
+            <h2>Sales by source</h2>
+            <small id="mixRange"></small>
+            <div id="donut" aria-hidden="true"><strong id="coinShare"></strong><small>Coins</small></div>
+            <div class="source"><span>Coins</span><b id="coinsTotal">—</b></div>
+            <div class="source"><span>Vouchers</span><b id="voucherTotal">—</b></div>
+          </article>
+      </div>
+      <div class="column" id="healthHost">
+        <article id="health">
+          <div class="section-title"><h2>System status</h2><button data-go="status" class="link" title="Open system status" aria-label="Open system status"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></button></div>
+          <div class="health-grid">
+            <div><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><span>Server</span><strong id="server">Checking</strong></div>
+            <div><svg class="icon" aria-hidden="true"><use href="#i-coins"/></svg><span>Coin slot</span><strong id="socket">—</strong></div>
+            <div><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Uptime</span><strong id="uptime">—</strong></div>
+            <div><svg class="icon" aria-hidden="true"><use href="#i-temp"/></svg><span>Temperature</span><strong id="temperature">—</strong></div>
+          </div>
+        </article>
+        <article id="resources">
+          <h2>System resources</h2>
+          <div class="spec"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg><div>VerizonX Piso WiFi<small><span id="arch">—</span> · <span id="cores">—</span> cores</small></div></div>
+          <div id="cpuLoad">—</div>
+          <div id="memory">—</div>
+        </article>
+        <article id="sessions">
+          <div class="section-title"><h2>Sessions</h2><button data-go="users" class="link" title="Active sessions" aria-label="Open active sessions"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+          <div class="health-grid">
+            <div><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span>Online users</span><strong id="clientCount">{{.Sales.Active}}</strong></div>
+            <div><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Paused</span><strong id="pauseCount">—</strong></div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="page" id="graph" hidden></section>
+    <section class="page" id="status" hidden></section>
+    <section class="page" id="modulePage" hidden></section>
+    <section id="sales" class="page" hidden>
+      <article class="section-title"><h2>All-time sales</h2><strong id="kpiTotal">₱{{printf "%.2f" .Sales.Total}}</strong></article>
+      <div id="reportHost"></div>
+      <article>
+        <div class="section-title"><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-sales"/></svg></span>Sales breakdown</h2><button class="link" id="export"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export CSV</button></div>
+        <p>Coins and redeemed vouchers by transaction date.</p>
+        <div class="table-wrap"><table><thead><tr><th>Date</th><th>Coins</th><th>Vouchers</th><th>Total</th></tr></thead><tbody id="dailyRows"></tbody></table></div>
+      </article>
+    </section>
+    <section id="vouchers" class="page" hidden>
+      <div id="voucherHost">
+    <article id="generator">
+      <h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-ticket"/></svg></span>Create a time voucher</h2>
+      <form id="genVoucherForm">
+        <label>Rate preset<select id="preset"><option value="">Custom</option></select></label>
+        <div class="split">
+          <label>Minutes<input id="vMinutes" type="number" min="1" max="5256000" value="60" required></label>
+          <label>Price (₱)<input id="vAmount" type="number" min="0" max="10000000" step="0.01" value="5" required></label>
+        </div>
+        <button class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Create voucher</button>
+      </form>
+      <div id="voucherOutput" hidden><strong id="code"></strong><button id="copyCode" aria-label="Copy voucher"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+    </article>
+      </div>
+    </section>
+    <section id="rates" class="page" hidden>
+      <article>
+      <h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-coins"/></svg></span>Add or update a rate</h2>
+      <p>Saving an existing pulse count replaces that rate. Set a speed cap to 0 for no limit.</p>
+      <form id="rateForm" class="fields">
+        <label>Coin pulses<input id="rPulses" type="number" min="1" max="10000" placeholder="5" required></label>
+        <label>Amount (₱)<input id="rAmount" type="number" min="0" max="10000000" placeholder="5" required></label>
+        <label>Duration (min)<input id="rMinutes" type="number" min="1" max="5256000" placeholder="60" required></label>
+        <label>Download (kbps)<input id="rDown" type="number" min="0" max="10000000" value="5000" required></label>
+        <label>Upload (kbps)<input id="rUp" type="number" min="0" max="10000000" value="2000" required></label>
+        <label>Note<input id="rNote" maxlength="100" placeholder="Optional"></label>
+        <button class="btn primary" type="submit">Save rate</button>
+      </form>
+      </article>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></span>Configured rates</h2>
+      <div class="table-wrap"><table><thead><tr><th>Pulses</th><th>Amount</th><th>Duration</th><th>Down / up (kbps)</th><th>Note</th><th>Action</th></tr></thead><tbody id="ratesTableBody"></tbody></table></div>
+      </article>
+    </section>
+    <section id="qos" class="page" hidden>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-speed"/></svg></span>Smart queue management</h2>
+      <p>Set the LAN bandwidth for CAKE. For example, 50,000 kbps is 50 Mbps.</p>
+      <form class="inline" id="sqmForm"><label>Bandwidth (kbps)<input id="sqmKbps" type="number" min="1000" max="10000000" value="50000" required></label><button class="btn primary" type="submit">Apply SQM</button></form>
+      </article>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>Gaming and app priority</h2>
+      <form id="prioForm" class="fields">
+        <label>Application<input id="pApp" placeholder="Game or app name" required></label>
+        <label>Ports or ranges<input id="pPorts" placeholder="5001,5003-5005" required></label>
+        <label>Protocol<select id="pProto"><option>UDP</option><option>TCP</option><option>BOTH</option></select></label>
+        <label>Priority<select id="pLevel"><option value="High">High (EF voice)</option><option value="Medium">Medium (CS4 video)</option><option value="Low">Low (CS1 bulk)</option></select></label>
+        <button class="btn primary" type="submit">Add rule</button>
+      </form>
+      <div class="table-wrap"><table><thead><tr><th>Application</th><th>Ports</th><th>Protocol</th><th>Priority</th><th>Action</th></tr></thead><tbody id="prioTableBody"></tbody></table></div>
+      </article>
+    </section>
+    <section id="mac" class="page" hidden>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span>Device policy</h2>
+      <p>Save a policy to add or update a device by MAC address.</p>
+      <form id="macForm" class="fields">
+        <label>MAC address<input id="mMac" placeholder="aa:bb:cc:dd:ee:ff" required></label>
+        <label>Policy<select id="mFunc"><option value="1">Speed limit</option><option value="2">VIP access</option><option value="0">Block device</option></select></label>
+        <label>Label<input id="mNote" placeholder="Optional"></label>
+        <label>Download (kbps)<input id="mDown" type="number" min="0" max="10000000" value="3000" required></label>
+        <label>Upload (kbps)<input id="mUp" type="number" min="0" max="10000000" value="1500" required></label>
+        <button class="btn primary" type="submit">Save policy</button>
+      </form>
+      </article>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>Device policies</h2>
+      <div class="table-wrap"><table><thead><tr><th>MAC address</th><th>Policy</th><th>Down / up (kbps)</th><th>Label</th><th>Action</th></tr></thead><tbody id="macTableBody"></tbody></table></div></article>
+    </section>
+    <section id="garden" class="page" hidden>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>Allowed sites</h2><p>Domains accessible without a paid session.</p>
+        <form class="inline" id="gardenForm"><label>Domain<input id="gSite" placeholder="example.com" maxlength="120" required></label><button class="btn primary" type="submit">Allow</button></form>
+        <ul id="gardenList"></ul></article>
+    </section>
+    <section id="sites" class="page" hidden>
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>Blocked sites</h2><p>Domains blocked by the DNS filter.</p>
+        <form class="inline" id="blockForm"><label>Domain<input id="bSite" placeholder="example.com" maxlength="120" required></label><button class="btn primary" type="submit">Block</button></form>
+        <ul id="blockList"></ul></article>
+    </section>
+    <section id="system" class="page" hidden>
+      <div class="split">
+        <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>Back up database</h2>
+          <p>Download a snapshot without interrupting active sessions.</p>
+          <a href="/api/admin/backup" class="btn primary">Download backup</a>
+        </article>
+        <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span>Restore database</h2>
+          <p>Replace the current database with a saved snapshot.</p>
+          <form id="restoreForm"><label>Backup file<input id="restoreFile" type="file" name="backup" accept=".db,.sqlite" required></label><button class="btn primary" type="submit">Restore backup</button></form>
+        </article>
+      </div>
+      </section>
+    <section id="maintenance" class="page" hidden>
+      {{if .Writable}}
+      <article>
+        <h2>Admin account</h2>
+        <p>Use 15–128 characters for your new password. Saving signs out all admin sessions.</p>
+        <form id="accountForm" class="fields" method="post" action="/admin/account">
+          <label>Username<input name="username" value="{{.User}}" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,31}" maxlength="32" required></label>
+          <label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
+          <label>New password<input name="newPassword" type="password" minlength="15" autocomplete="new-password" required></label>
+          <label>Confirm password<input name="confirm" type="password" minlength="15" autocomplete="new-password" required></label>
+          <button class="btn primary" type="submit">Save and sign out</button>
+        </form>
+      </article>
+      {{end}}
+      <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg></span>Power controls</h2>
+        <p>Restarting or shutting down interrupts access for all clients.</p>
+        <div class="power"><button class="btn" id="btnReboot"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Restart</button><button class="btn danger" id="btnShutdown"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>Shut down</button></div>
+      </article>
+    </section>
+    <article id="chartCard" hidden>
+      <div class="section-title"><h2>Revenue overview</h2>
+        <div id="periods"><button data-range="7">Daily</button><button data-range="weeks">Weekly</button><button data-range="months">Monthly</button><button data-range="30">30 days</button></div>
+      </div>
+      <div class="summary"><strong id="periodTotal">—</strong><small id="rangeLabel"></small><small id="comparison" hidden>Previous 7 days</small><button class="link" data-go="sales" id="viewReport">Report <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+      <div id="chart"></div>
+    </article>
+  </main>
+  <div id="adminToast" role="status" hidden></div>
+</body>
+</html>

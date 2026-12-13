@@ -1,0 +1,118 @@
+#!/bin/sh
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+[ -x /opt/veritonfi/veritonfi ] && [ -f /etc/veritonfi/terminus.psf.gz ] && \
+    /opt/veritonfi/veritonfi --setfont /etc/veritonfi/terminus.psf.gz >/dev/null 2>&1 || true
+
+get_ip() {
+    ip -4 -o addr show dev "$1" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n1
+}
+
+WAN_IF_BOOT="$(uci -q get network.wan.device || echo eth0)"
+for _w in 1 2 3 4; do
+    [ -n "$(get_ip "$WAN_IF_BOOT")" ] && break
+    sleep 1
+done
+
+while true; do
+    WAN_IF="$(uci -q get network.wan.device || echo eth0)"
+    LAN_IF="$(uci -q get network.lan.device || echo eth1)"
+    WAN_IP="$(get_ip "$WAN_IF")"
+    LAN_IP="$(get_ip "$LAN_IF")"
+    [ -n "$WAN_IP" ] || WAN_IP="waiting for DHCP..."
+
+    [ -n "$LAN_IP" ] || LAN_IP="not connected"
+    engine="Stopped"
+    pidof veritonfi >/dev/null 2>&1 && engine="Online"
+    coin="Standby"
+    if [ -c /dev/ttyUSB0 ] || [ -c /dev/ttyACM0 ]; then coin="Connected"; fi
+    WAN_WEB="$(uci -q get firewall.veritonfi_web.enabled)"
+    printf '\033c[!] VerizonX | Piso WiFi\n\n'
+    printf '[!] Engine: %s   Coin acceptor: %s\n' "$engine" "$coin"
+    printf '[!] WAN: %s (%s)\n[!] LAN: %s (%s)\n' "$WAN_IF" "$WAN_IP" "$LAN_IF" "$LAN_IP"
+    printf '[!] Admin: http://10.0.0.1:100/admin\n'
+    if [ "$WAN_WEB" = "1" ]; then
+        printf '[!] WAN web access: enabled\n'
+    else
+        printf '[!] WAN web access: off\n'
+    fi
+    if [ -f /etc/veritonfi/setup.pending ]; then
+        printf '[!] Set up admin on private LAN within 15 minutes of startup.\n'
+    fi
+    printf '\n[1] Refresh         [2] Reset admin account\n'
+    printf '[3] WAN web access  [4] Swap WAN / LAN\n'
+    printf '[5] Restart service [s] Shell\n'
+    printf '[r] Reboot          [q] Power off\n\nSelect > '
+    IFS= read -r choice || { sleep 2; continue; }
+    case "$choice" in
+        1|"") ;;
+        2)
+            printf 'New admin username: '
+            IFS= read -r user || continue
+            stty -echo || continue
+            trap 'stty echo; exit 1' INT TERM HUP
+            printf 'New admin password (15-128 characters): '
+            IFS= read -r newpw || newpw=""
+            printf '\nConfirm password: '
+            IFS= read -r confirm || confirm=""
+            stty echo
+            trap - INT TERM HUP
+            printf '\n'
+            if [ "$newpw" != "$confirm" ]; then
+                printf '[!] Passwords do not match.\n'
+            else
+                /etc/init.d/veritonfi stop
+                if printf '%s\n%s\n' "$user" "$newpw" | /opt/veritonfi/veritonfi --reset-admin; then
+                    printf '[!] Admin updated. SSH password unchanged.\n'
+                else
+                    printf '[!] Could not update account.\n'
+                fi
+                /etc/init.d/veritonfi start
+            fi
+            unset user newpw confirm
+            sleep 2
+            ;;
+        3)
+            if [ "$WAN_WEB" != "1" ]; then
+                [ -f /etc/veritonfi/admin.json ] || { echo '[!] Finish local setup first.'; sleep 2; continue; }
+                printf 'Enable unencrypted web access on WAN? Type yes: '
+                IFS= read -r confirm
+                [ "$confirm" = "yes" ] || continue
+                uci set firewall.veritonfi_web.enabled='1'
+            else
+                uci set firewall.veritonfi_web.enabled='0'
+            fi
+            uci commit firewall
+            /etc/init.d/firewall reload >/dev/null 2>&1 || /etc/init.d/firewall restart >/dev/null 2>&1 || true
+            ;;
+        4)
+            printf "\n  Swap WAN (%s) and LAN (%s)? Type 'yes' to confirm: " "$WAN_IF" "$LAN_IF"
+            IFS= read -r confirm
+            if [ "$confirm" = "yes" ]; then
+                uci set network.wan.device="$LAN_IF"
+                uci set network.lan.device="$WAN_IF"
+                uci commit network
+                /etc/init.d/network reload >/dev/null 2>&1 || true
+                /etc/init.d/veritonfi restart >/dev/null 2>&1 || true
+                sleep 2
+            fi
+            ;;
+        5)
+            /etc/init.d/veritonfi restart >/dev/null 2>&1 || true
+            sleep 1
+            ;;
+        s|S)
+            printf "\n  Entering system shell. Type 'exit' to return to VerizonX.\n\n"
+            /bin/ash -l
+            ;;
+        r|R)
+            printf "\n  Confirm reboot? (yes/no): "
+            IFS= read -r c
+            [ "$c" = "yes" ] && reboot && sleep 10
+            ;;
+        q|Q)
+            printf "\n  Confirm power off? (yes/no): "
+            IFS= read -r c
+            [ "$c" = "yes" ] && poweroff && sleep 10
+            ;;
+    esac
+done

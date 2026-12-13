@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" href="/assets/VerizonX.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VerizonX · Admin sign in</title>
+  <link rel="stylesheet" href="/css/portal.css">
+  <style>
+    body{display:grid;place-items:center;padding:24px 0}
+    main.panel{width:min(416px,92vw);padding:clamp(20px,5vw,32px);border-radius:20px;box-shadow:0 12px 45px #2114550c}
+    .brand{max-width:none}
+    .brand strong{font-size:22px;letter-spacing:-.055em}
+    .brand svg{width:32px}
+    h1{margin:26px 0 8px;font-size:23px;letter-spacing:-.04em}
+    label{display:block;font-size:13px;font-weight:700;margin:16px 0 6px}
+    input{height:45px;background:var(--surface)}
+    button{width:100%;margin-top:22px}
+    p,a{color:var(--muted);font-size:13px;line-height:1.55}
+    a{margin-top:17px;min-height:30px}
+    #error{color:#c8274b;margin-top:12px}
+    .dark #error{color:#ffb5bf}
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <section>
+      <div class="brand"><svg viewBox="0 0 44 44" aria-hidden="true"><image href="/assets/VerizonX.svg" width="44" height="44"/></svg><strong>Verizon<span>X</span></strong></div>
+      {{if .Unavailable}}
+      <h1>Local setup required</h1>
+      <p>Connect to the private LAN and open 10.0.0.1:100/admin within 15 minutes of startup. If this unit is already configured, check the operator console.</p>
+      {{else}}
+      {{if .Setup}}
+      <h1>Set up your admin account</h1>
+      {{else}}
+      <h1>Admin sign in</h1>
+      <p>Manage your Piso WiFi hotspot.</p>
+      {{end}}
+      <form method="post" action="/admin/login">
+        {{if .Setup}}<input type="hidden" name="setup" value="{{.Setup}}">{{end}}
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required
+          {{if .Setup}}value="admin" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,31}" title="3–32 letters, digits, dots, underscores or hyphens. Start with a letter or digit."{{else}}placeholder="Enter username"{{end}}>
+        <label for="password">{{if .Setup}}New password{{else}}Password{{end}}</label>
+        <input id="password" name="password" type="password" required
+          {{if .Setup}}autocomplete="new-password" minlength="15" placeholder="At least 15 characters"{{else}}autocomplete="current-password" placeholder="Enter password"{{end}}>
+        {{if .Setup}}
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Repeat password" required>
+        {{end}}
+        <p id="error" role="alert" hidden></p>
+        <button class="btn accent" type="submit">{{if .Setup}}Create account{{else}}Sign in{{end}}
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </button>
+      </form>
+      {{end}}
+      <a href="/">← Back to client portal</a>
+    </section>
+  </main>
+  <script>
+    try { document.documentElement.classList.toggle("dark", localStorage.getItem("theme") === "dark"); } catch {}
+    const form = document.querySelector("form");
+    if (form) form.onsubmit = async event => {
+      event.preventDefault();
+      const error = document.getElementById("error");
+      const button = form.querySelector("button");
+      error.hidden = true;
+      button.disabled = true;
+      try {
+        const response = await fetch(form.action, {
+          method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual"
+        });
+        if (response.type === "opaqueredirect" || response.status === 303) {
+          location.replace("/admin");
+          return;
+        }
+        if (response.status === 429) {
+          const seconds = Number(response.headers.get("Retry-After")) || 1;
+          error.textContent = "Too many attempts. Try again in " + seconds + " seconds.";
+        } else if (response.status === 401) {
+          error.textContent = "Incorrect username or password.";
+        } else if ([400,403,409].includes(response.status)) {
+          error.textContent = await response.text();
+        } else error.textContent = "Sign-in unavailable. Try again later.";
+      } catch {
+        error.textContent = "Can’t reach the hotspot. Check your WiFi connection.";
+      }
+      error.hidden = false;
+      button.disabled = false;
+      form.elements.password.select();
+    };
+  </script>
+</body>
+</html>

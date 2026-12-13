@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-accent="{{.accent}}" data-currency="{{.currencySymbol}}">
+<head>
+  <link rel="icon" href="/assets/VerizonX.svg" type="image/svg+xml">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{.brandTitle}} Hotspot</title>
+  <link rel="stylesheet" href="css/portal.css">
+  <script src="js/portal.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="coins" viewBox="0 0 24 24"><circle cx="9" cy="9" r="6.5"/><path d="M8 12V6h2a2 2 0 0 1 0 4H8m-2-2h7m-4 10a6.5 6.5 0 1 0 9-9"/></symbol>
+    <symbol id="ticket" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2ZM15 5v2m0 4v2m0 4v2"/></symbol>
+    <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a4.7 4.7 0 0 1 6 0"/><circle cx="12" cy="19.5" r=".6" fill="currentColor"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="device" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M4 9h5l10-5v16L9 15H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm5 0v6m-4 0 2 6h3l-2-6m14-4v2"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8 0V5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor"/></symbol>
+  </svg>
+  <div class="scenery" aria-hidden="true">
+    <div class="sky"></div><div class="sun"></div><div class="water"></div>
+    <div class="bay"></div><div class="palms west"></div><div class="palms east"></div>
+  </div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 44" aria-hidden="true"><image href="/assets/VerizonX.svg" width="44" height="44"/></svg>
+        <h1 id="brandTitle" title="{{.brandTitle}}">{{if eq .brandTitle "VerizonX"}}Verizon<span>X</span>{{else}}{{.brandTitle}}{{end}}</h1>
+      </div>
+      <button class="round" id="btnTheme" aria-label="Dark mode" aria-pressed="false"><svg class="icon"><use href="#moon"/></svg></button>
+    </header>
+  <main class="shell">
+    <section class="session" aria-label="WiFi session">
+      <span id="statusBadge" role="status">Checking…</span>
+      <div class="time-caption"><span class="sr-only">Time remaining</span><span id="days" hidden></span></div>
+      <div class="timer" id="timeDisplay" role="timer" aria-label="Time remaining">
+        <div><strong id="hours">00</strong><span>Hours</span></div><b>:</b>
+        <div><strong id="minutes">00</strong><span>Minutes</span></div><b>:</b>
+        <div><strong id="seconds">00</strong><span>Seconds</span></div>
+      </div>
+      <strong id="unlimited" hidden>Unlimited</strong>
+    </section>
+    <div class="sheet">
+      <noscript>Enable JavaScript to connect to the hotspot.</noscript>
+      <div class="notice" id="connectionError" role="alert" hidden>
+        <span>Can’t reach the hotspot. Check your WiFi connection.</span><button id="retry">Retry</button>
+      </div>
+      <div id="announcementBox" class="notice"{{if not .portalAnnouncements}} hidden{{end}}>
+        <svg class="icon"><use href="#speaker"/></svg><span id="announcement">{{.portalAnnouncements}}</span>
+        <button id="dismiss" aria-label="Dismiss announcement"><svg class="icon"><use href="#close"/></svg></button>
+      </div>
+      <div class="actions">
+        <button class="btn accent" id="btnInsertCoin" aria-haspopup="dialog" disabled{{if not .insertEnabled}} hidden{{end}}>
+          <span>Insert Coin</span><svg class="icon arrow"><use href="#arrow"/></svg>
+        </button>
+        <button class="btn secondary" id="btnPauseResume" disabled{{if not .allowPause}} hidden{{end}}><svg class="icon"><use href="#pause"/></svg><span>Pause time</span></button>
+      </div>
+
+      <section id="voucherCard"{{if eq .enterVoucherCode "Disable"}} hidden{{end}}>
+        <form id="voucherForm" autocomplete="off">
+          <label for="voucherInput"><svg class="icon"><use href="#ticket"/></svg><span class="sr-only">Voucher code</span></label>
+          <input id="voucherInput" name="code" type="text" maxlength="15" placeholder="Enter voucher code" autocapitalize="characters" spellcheck="false" required>
+          <button class="btn accent" type="submit">Redeem</button>
+        </form>
+        <div id="savedVouchersWrap" hidden>
+          <h3>Unused vouchers</h3><div id="savedVouchersList"></div>
+        </div>
+      </section>
+
+      <section id="ratesCard"{{if not .showRates}} hidden{{end}}>
+        <h2 id="ratesTitle"><svg class="icon" aria-hidden="true"><use href="#wifi"/></svg>WiFi rates</h2>
+        <table id="ratesGrid" aria-label="WiFi rates">
+          <thead><tr><th scope="col">Price</th><th scope="col">Time online</th></tr></thead>
+          <tbody>
+            {{if .showRates}}{{range .rates}}
+            <tr><th scope="row">{{$.currencySymbol}}{{.Amount}}</th><td class="duration">{{duration .Time}}</td></tr>
+            {{else}}<tr><td colspan="2" class="empty">No coin rates available.</td></tr>{{end}}{{end}}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="device" aria-labelledby="deviceTitle">
+        <h2 id="deviceTitle"><svg class="icon" aria-hidden="true"><use href="#device"/></svg>My device</h2>
+        <dl>
+          <div><dt>IP address</dt><dd id="clientIp">{{or .ip "—"}}</dd></div>
+          <div><dt>MAC address</dt><dd id="clientMac">{{or .mac "—"}}</dd></div>
+        </dl>
+      </section>
+    </div>
+    <footer>
+      <span>Powered by <strong>VerizonX</strong></span>
+    </footer>
+  </main>
+
+  <dialog id="waiting" aria-labelledby="waitingTitle">
+    <div class="dialog-head">
+      <h2 id="waitingTitle">Waiting for the slot</h2>
+      <button id="leaveWait" class="round" aria-label="Stop waiting"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <div class="waitClock"><strong id="waitCount"></strong>Next check</div>
+    <progress id="waitProgress" aria-label="Time until next check"></progress>
+    <p id="waitStatus" hidden></p>
+    <button id="cancelWait" class="btn accent">Stop waiting</button>
+  </dialog>
+  <dialog id="coinModal" aria-labelledby="coinModalTitle">
+    <div class="dialog-head">
+      <h2 id="coinModalTitle">Insert coins</h2>
+      <strong id="slotTimerBadge"></strong>
+    </div>
+    <progress id="slotProgressBar" aria-label="Time to insert coins"></progress>
+    <p id="coinModalHint" role="status"></p>
+    <div class="stats">
+      <div>Inserted<strong id="coinAmountDisplay"></strong></div>
+      <div>Time added<strong id="coinMinutesDisplay"></strong></div>
+    </div>
+    <p id="slotError" role="alert" hidden></p>
+    <button id="btnDoneCoin" class="btn accent" disabled>Done</button>
+    <button id="btnCancelCoin" class="btn">Cancel</button>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

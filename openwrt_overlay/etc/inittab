@@ -1,0 +1,4 @@
+::sysinit:/etc/init.d/rcS S boot
+::shutdown:/etc/init.d/rcS K shutdown
+tty1::respawnlate:/usr/bin/veritonfi-console
+tty2::askfirst:/usr/libexec/login.sh
