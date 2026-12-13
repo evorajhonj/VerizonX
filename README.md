@@ -43,7 +43,7 @@ Use Go 1.22 or newer. For firmware, use an x86-64 Linux host with the OpenWrt Im
 go mod download
 go test ./...
 go vet ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o veritonfi .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w" -o veritonfi .
 bash build_openwrt_25_12_6.sh
 (cd dist/lite && sha256sum -c SHA256SUMS)
 ```

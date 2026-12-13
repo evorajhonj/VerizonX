@@ -14,3 +14,4 @@ openwrt_overlay/** text eol=lf
 *.woff2 binary
 *.png binary
 *.pdf binary
+portal/assets/OFL.txt text eol=crlf
