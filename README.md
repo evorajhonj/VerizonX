@@ -2,7 +2,7 @@
 
 # VerizonX
 
-A Piso WiFi gateway for a **32-bit or 64-bit x86 mini PC** with two network interfaces. Customers buy time with coins or vouchers and can pause a paid session. The admin dashboard shows sales, connected devices, bandwidth and system health.
+A Piso WiFi gateway for **32-bit and 64-bit x86 netbooks, laptops and mini PCs** with two Ethernet interfaces. Customers buy time with coins or vouchers and can pause a paid session. The admin dashboard shows sales, connected devices, bandwidth and system health.
 
 The Go binary embeds the portal, admin UI and SQLite schema. It creates `VerizonX.db` on first boot. No Node.js or PHP service is needed.
 
@@ -11,7 +11,17 @@ The Go binary embeds the portal, admin UI and SQLite schema. It creates `Verizon
   <img src="docs/waiting.png" width="260" alt="Waiting for the coin slot">
 </p>
 
-## Mini PC wiring
+## Hardware profiles
+
+| Host | WAN | Hotspot LAN | Reference |
+| --- | --- | --- | --- |
+| Netbook or laptop with one Ethernet port | Built-in | USB Ethernet | [Netbook topology](docs/hardware-profiles.md#netbook) |
+| Mini PC or desktop with two Ethernet ports | First onboard NIC | Second onboard NIC | [Dual Ethernet](docs/hardware-profiles.md#dual-ethernet) |
+| Laptop without Ethernet | USB adapter A | USB adapter B | [USB-only candidate](docs/hardware-profiles.md#usb-only) |
+
+[Firmware and validation matrix](docs/hardware-profiles.md#firmware) · [Coin reader interface](docs/coin-rxd.md)
+
+### Mini PC wiring
 
 Example hardware: Acer Veriton X4650G as the gateway, TP-Link UE306 as the second Ethernet adapter when needed, TP-Link EAP110-Outdoor, Allan 1239 and CP2102.
 
@@ -26,14 +36,13 @@ flowchart LR
   INJ -->|"3 · PoE out"| AP["EAP110-Outdoor · AP mode"]
   AP -. WiFi .-> Phones["Customer phones"]
   PSU["Protected supply"] --> COIN["Allan 1239"]
-  COIN -->|"Verified pulse output"| ISO["Matched isolated interface"]
-  ISO -->|"3.3 V logic to RXD"| TTL["CP2102"]
+  COIN -->|"Verified open collector · 3.3 V pull-up"| TTL["CP2102 · RXD"]
   TTL -->|"USB"| USB
 ```
 
 **Before first boot:** leave the public access point disconnected. Use cable 2 to connect a trusted laptop directly to the mini PC's hotspot LAN. Move it to the injector’s **LAN** port only after creating the admin account. The powered **PoE** port goes only to the access point.
 
-**Before accepting coins:** verify the exact acceptor’s supply, output voltage, polarity and pulse behavior. Do not connect an unverified COIN output or 12 V to RXD. A 10 kΩ pull-up alone is not a level converter. See [CP2102 limits](https://www.silabs.com/documents/public/data-sheets/CP2102-9.pdf#page=6) and [EAP110-Outdoor specifications](https://www.omadanetworks.com/ph/business-networking/omada-wifi-outdoor/eap110-outdoor/).
+**Hardware contract:** [Allan 1239 → CP2102 direct RXD](docs/coin-rxd.md) requires a verified open-collector output without an internal pull-up. Do not connect an unknown signal or 12 V to RXD. See also [EAP110-Outdoor specifications](https://www.omadanetworks.com/ph/business-networking/omada-wifi-outdoor/eap110-outdoor/).
 
 ## Build
 
@@ -45,7 +54,7 @@ go test ./...
 go vet ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags="-s -w" -o veritonfi .
 bash build_openwrt_25_12_6.sh
-(cd dist/lite && sha256sum -c SHA256SUMS)
+(cd dist/VerizonX/x86-64 && sha256sum -c SHA256SUMS)
 ```
 
 For **32-bit x86** (Pentium 4 class with SSE2, not ARM), use the same x86-64 Linux build host and replace the last three commands with:
@@ -53,14 +62,25 @@ For **32-bit x86** (Pentium 4 class with SSE2, not ARM), use the same x86-64 Lin
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=386 GO386=sse2 go build -buildvcs=false -trimpath -ldflags="-s -w" -o veritonfi-386 .
 bash build_openwrt_25_12_6.sh x86-32
-(cd dist/lite/x86-32 && sha256sum -c SHA256SUMS)
+(cd dist/VerizonX/x86-32 && sha256sum -c SHA256SUMS)
 ```
 
 Both targets install the binary as `veritonfi`. Build settings come from `defaults/`, not the operator’s local configuration. Do not run the appliance binary on your workstation: its normal startup configures the network and firewall.
 
+## Release artifacts
+
+Only the architecture directories under `dist/VerizonX/` contain current firmware. Each has its own `SHA256SUMS` and two compressed disk images. Do not publish the entire working directory or legacy files in `dist/`.
+
+| Target | Legacy BIOS | UEFI |
+| --- | --- | --- |
+| x86-64 | `VerizonX-x86-64-BIOS.img.gz` | `VerizonX-x86-64-UEFI.img.gz` |
+| x86-32 | `VerizonX-x86-32-BIOS.img.gz` | `VerizonX-x86-32-UEFI.img.gz` |
+
+The source archive contains tracked files only. It is not the complete firmware source bundle. See [third-party notices and release requirements](THIRD_PARTY.md).
+
 ## First boot
 
-1. Choose **x86-64** in `dist/lite/` for modern mini PCs or **x86-32** in `dist/lite/x86-32/` for older hardware. For legacy boot use **BIOS**. For **UEFI**, match the firmware: x64 requires the 64-bit image and IA32 requires the 32-bit image, even on a 64-bit CPU. Extract the `.img.gz` and flash the image to a dedicated boot drive. **This erases the selected drive.** Keep the drive installed.
+1. Choose **x86-64** in `dist/VerizonX/x86-64/` for modern mini PCs or **x86-32** in `dist/VerizonX/x86-32/` for older hardware. For legacy boot use **BIOS**. For **UEFI**, match the firmware: x64 requires the 64-bit image and IA32 requires the 32-bit image, even on a 64-bit CPU. Extract the `.img.gz` and flash the image to a dedicated boot drive. **This erases the selected drive.** Keep the drive installed.
 2. Connect the network adapters before boot. The first detected built-in Ethernet port is normally WAN. For LAN use the second built-in port, or the UE306 if there is only one. Check the console; option **[4]** swaps the ports. Keep the ISP network separate from `10.0.0.0/24`.
 3. Set the trusted laptop to DHCP. Within 15 minutes open [Admin setup](http://10.0.0.1:100/admin). The first LAN client to complete setup owns the account. Choose a username and a unique password of at least 15 characters. There is no factory password.
 4. Sign in, leave WAN web access off and use an isolated network for administration. HTTP is unencrypted. Restart an unclaimed unit if the setup window expires.

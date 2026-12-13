@@ -113,7 +113,7 @@ func TestASCIIConsole(t *testing.T) {
 	}
 }
 
-func TestLiteFirstBoot(t *testing.T) {
+func TestFirmwareFirstBoot(t *testing.T) {
 	db, err := config.OpenDatabase(filepath.Join(t.TempDir(), "clean.db"), schema)
 	check(t, err)
 	pool, err := db.DB()

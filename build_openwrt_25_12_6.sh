@@ -6,7 +6,7 @@ cd -- "$SRC_DIR"
 
 OPENWRT_VER="25.12.6"
 arch="${1:-x86-64}"
-DIST_DIR="$SRC_DIR/dist/lite"
+DIST_DIR="$SRC_DIR/dist/VerizonX/$arch"
 case "$arch" in
     x86-64)
         target=64
@@ -19,7 +19,6 @@ case "$arch" in
         binary=veritonfi-386
         elf=01010300
         IB_SHA=39594039b9ad3e0f14e9ddd8928b2831f4e73add2556ee6dbca7cccd52ca25cb
-        DIST_DIR="$DIST_DIR/$arch"
         ;;
     *) echo "Usage: $0 [x86-64|x86-32]" >&2; exit 2 ;;
 esac
@@ -119,8 +118,8 @@ gzip -dc "$IMAGE-efi.img.gz" > "$UEFI_RAW"
 [[ -f "$UEFI_RAW" && ! -L "$UEFI_RAW" ]] || exit 1
 sgdisk -e -t 1:ef00 "$UEFI_RAW"
 sgdisk -v "$UEFI_RAW"
-gzip -n -9 -c "$UEFI_RAW" > "$DIST_DIR/VerizonX-Lite-${arch}-UEFI.img.gz"
-cp -f "$IMAGE.img.gz" "$DIST_DIR/VerizonX-Lite-${arch}-BIOS.img.gz"
-gzip -t "$DIST_DIR"/VerizonX-Lite-${arch}-{UEFI,BIOS}.img.gz
-(cd "$DIST_DIR" && sha256sum VerizonX-Lite-${arch}-{UEFI,BIOS}.img.gz > SHA256SUMS)
+gzip -n -9 -c "$UEFI_RAW" > "$DIST_DIR/VerizonX-${arch}-UEFI.img.gz"
+cp -f "$IMAGE.img.gz" "$DIST_DIR/VerizonX-${arch}-BIOS.img.gz"
+gzip -t "$DIST_DIR"/VerizonX-${arch}-{UEFI,BIOS}.img.gz
+(cd "$DIST_DIR" && sha256sum VerizonX-${arch}-{UEFI,BIOS}.img.gz > SHA256SUMS)
 echo "[VerizonX] Hotspot OS $arch images exported to ${DIST_DIR}/"
