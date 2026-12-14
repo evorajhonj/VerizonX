@@ -252,7 +252,7 @@
     <section id="system" class="page" hidden>
       <div class="split">
         <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>Back up database</h2>
-          <p>Download a snapshot without interrupting active sessions.</p>
+          <p>Finish coin collection first. Database backups exclude the admin account and network files.</p>
           <a href="/api/admin/backup" class="btn primary">Download backup</a>
         </article>
         <article><h2><span class="tile"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span>Restore database</h2>
@@ -260,6 +260,12 @@
           <form id="restoreForm"><label>Backup file<input id="restoreFile" type="file" name="backup" accept=".db,.sqlite" required></label><button class="btn primary" type="submit">Restore backup</button></form>
         </article>
       </div>
+      <article>
+        <h2>Application updates</h2>
+        <p>VerizonX {{.Version}} · {{if eq .Arch "386"}}x86-32{{else}}x86-64{{end}}</p>
+        <a class="btn" href="https://github.com/evorajhonj/VerizonX/releases" target="_blank" rel="noopener noreferrer">View releases</a>
+        <p>Apply the matching application package from the local console. No disk flash required.</p>
+      </article>
       </section>
     <section id="maintenance" class="page" hidden>
       {{if .Writable}}

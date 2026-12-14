@@ -48,7 +48,7 @@ cp "$SRC_DIR"/defaults/{sqm_settings,port_priority}.json "$STAGE/opt/veritonfi/c
 cat <<EOF > "$STAGE/etc/veritonfi/build.json"
 {
   "x86_drivers": 1,
-  "veritonfi": "v1.0.0",
+  "veritonfi": "v1.0.1",
   "target": "x86/${target}",
   "profile": "generic"
 }

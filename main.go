@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	_ "embed"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -21,6 +22,16 @@ import (
 var schema string
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(config.Version)
+		return
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--check-backup" {
+		if err := config.CheckSnapshot(os.Args[2]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--reset-admin" {
 		in := bufio.NewScanner(os.Stdin)
 		if !in.Scan() {

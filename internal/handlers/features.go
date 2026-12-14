@@ -239,7 +239,15 @@ func AdminBackupHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer os.RemoveAll(dir)
 	name := filepath.Join(dir, "snapshot.db")
-	if failed(w, config.DB.Exec("VACUUM INTO ?", name).Error) {
+	services.StateMu.Lock()
+	if services.CoinMgr.PendingLocked() {
+		services.StateMu.Unlock()
+		http.Error(w, "Finish the current coin session before downloading a backup.", http.StatusConflict)
+		return
+	}
+	err = config.DB.Exec("VACUUM INTO ?", name).Error
+	services.StateMu.Unlock()
+	if failed(w, err) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")

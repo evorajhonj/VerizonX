@@ -155,6 +155,44 @@ func TestSchema(t *testing.T) {
 	}
 }
 
+func TestPatchSnapshot(t *testing.T) {
+	f := setup(t)
+	snapshot := filepath.Join(t.TempDir(), "snapshot.db")
+	if config.CheckSnapshot(snapshot) == nil {
+		t.Fatal("missing snapshot accepted")
+	}
+	f.expect(200, "POST", "/api/coinslot/start", "", false)
+	f.expect(409, "GET", "/api/admin/backup", "", true)
+	f.expect(200, "POST", "/api/coinslot/stop", "", false)
+	data := f.expect(200, "GET", "/api/admin/backup", "", true).Body.Bytes()
+	check(t, os.WriteFile(snapshot, data, 0600))
+	check(t, config.CheckSnapshot(snapshot))
+	if !strings.Contains(f.expect(200, "GET", "/admin", "", true).Body.String(), config.Version) {
+		t.Fatal("missing application version")
+	}
+}
+
+func TestFinishDuringCoinBurst(t *testing.T) {
+	f := setup(t)
+	f.expect(200, "POST", "/api/coinslot/start", "", false)
+	now := time.Now()
+	check(t, services.CoinMgr.Sample(true, now))
+	done := make(chan error, 1)
+	go func() { done <- services.CoinMgr.Stop(mac, false) }()
+	time.Sleep(60 * time.Millisecond)
+	for i := 1; i < 5; i++ {
+		check(t, services.CoinMgr.Sample(true, now.Add(time.Duration(i)*80*time.Millisecond)))
+	}
+	if <-done == nil {
+		t.Fatal("accepted a partial coin")
+	}
+	check(t, services.CoinMgr.Sample(false, now.Add(time.Second)))
+	check(t, services.CoinMgr.Stop(mac, true))
+	if f.session().Remaining != 3600 {
+		t.Fatal("expected one five-pulse credit")
+	}
+}
+
 func TestRestore(t *testing.T) {
 	f := setup(t)
 	check(t, services.AddSessionTime(mac, "10.0.0.20", 1, 1, 15))

@@ -193,6 +193,19 @@ func (m *CoinSlotManager) Stop(mac string, requirePayment bool) error {
 		}
 		return ErrSlotBusy
 	}
+	// Let the reader finish a multi-pulse coin without holding the session lock.
+	if wait := time.Until(m.lastPulse.Add(m.pulseTimeout)); m.pulses > 0 && wait > 0 {
+		started := m.started
+		StateMu.Unlock()
+		time.Sleep(wait)
+		StateMu.Lock()
+		if m.started != started || m.activeMAC != mac {
+			return ErrSlotBusy
+		}
+		if m.pulses > 0 && time.Since(m.lastPulse) < m.pulseTimeout {
+			return errors.New("coin still being counted; try again")
+		}
+	}
 	if err := m.flushLocked(); err != nil {
 		return err
 	}

@@ -11,6 +11,10 @@ The Go binary embeds the portal, admin UI and SQLite schema. It creates `Verizon
   <img src="docs/waiting.png" width="260" alt="Waiting for the coin slot">
 </p>
 
+## Application updates
+
+Existing VerizonX v1.0.0 installations can install [app patches](https://github.com/evorajhonj/VerizonX/releases) without flashing a disk. See the [update contract, checksum verification and recovery procedure](docs/updates.md). These archives are not bootable firmware.
+
 ## Hardware profiles
 
 | Host | WAN | Hotspot LAN | Reference |

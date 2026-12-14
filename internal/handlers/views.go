@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"runtime"
 	"strings"
 	"time"
 
@@ -70,7 +71,7 @@ func AdminHandler(w http.ResponseWriter, r *http.Request) {
 	if failed(w, err) {
 		return
 	}
-	render(w, r, portal.Admin, M{"User": config.Cfg.Admin.Name(), "Writable": config.Cfg.Admin.Writable(), "Date": now.Format("Monday, January 2, 2006"), "Sales": totals})
+	render(w, r, portal.Admin, M{"Version": config.Version, "Arch": runtime.GOARCH, "User": config.Cfg.Admin.Name(), "Writable": config.Cfg.Admin.Writable(), "Date": now.Format("Monday, January 2, 2006"), "Sales": totals})
 }
 
 func AdminLive(w http.ResponseWriter, r *http.Request) {
