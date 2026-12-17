@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run only on the tagged appliance. Keep the log bridge independent of the gateway.
+set -eu
+[ -f /etc/vx-guest ] && [ "$(tr -d ' ' </sys/block/sda/device/model)" = VX14-ROUTER ] || exit 1
+umask 077
+dir=/tmp/vx-log-snapshot
+mkdir -m 700 "$dir" 2>/dev/null || exit 1
+trap 'rm -f "$dir/next" "$dir/current"; rmdir "$dir"' EXIT
+chgrp 65534 "$dir"
+chmod 710 "$dir"
+while :; do
+    logread -l 256 | awk 'NF>=7 && $6 ~ /^[a-z]+[.][a-z]+$/ && $7 ~ /^(kernel:|dnsmasq(-dhcp)?\[|netifd:|procd:|vx-suite[:\[])/ {print substr($0,1,384)}' > "$dir/next"
+    chgrp 65534 "$dir/next"
+    chmod 640 "$dir/next"
+    mv "$dir/next" "$dir/current"
+    if [ "${1:-}" = --once ]; then cat "$dir/current"; exit 0; fi
+    sleep 10
+done

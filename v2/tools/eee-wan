@@ -1,0 +1,23 @@
+#!/bin/sh
+[ "$interface" = vxwan0 ] || exit 1
+echo "[!] WAN DHCP $1" >/dev/console
+case "$1" in
+deconfig)
+    ip -4 addr flush dev vxwan0
+    : >/tmp/vx-resolv ;;
+bound|renew)
+    gw=${router%% *}
+    case "$ip:$gw:$mask" in *[!0-9.:]*|:*|*::*|*:) exit 1;; esac
+    case "$ip" in "$VX_PREFIX".*|10.15.0.*) echo "[!] WAN overlaps LAN" >/dev/console; exit 1;; esac
+    if ! ip -4 addr show dev vxwan0 | grep -Fq "inet $ip/$mask "; then
+        ip -4 addr flush dev vxwan0
+        ip addr add "$ip/$mask" dev vxwan0 || exit 1
+    fi
+    ip route replace default via "$gw" dev vxwan0 || exit 1
+    for ns in $dns; do
+        case "$ns" in *[!0-9.]*) continue;; esac
+        echo "nameserver $ns"
+    done >/tmp/vx-resolv
+    cp /tmp/vx-resolv /tmp/resolv.conf
+    echo "[!] WAN lease active" >/dev/console ;;
+esac

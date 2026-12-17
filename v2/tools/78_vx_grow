@@ -1,0 +1,10 @@
+vx_first_disk() {
+    [ "$(cat /sys/block/sda/device/model 2>/dev/null | tr -d ' ')" = VX14-ROUTER ] || return 0
+    case "$(/usr/bin/verizonx-gateway vm-grow)" in
+        ready) return 0 ;;
+        reboot) echo VX_DISK_GROWN >/dev/console; sync; reboot -f ;;
+        *) echo VX_DISK_REFUSED >/dev/console; poweroff -f ;;
+    esac
+    while :; do sleep 1; done
+}
+boot_hook_add preinit_main vx_first_disk

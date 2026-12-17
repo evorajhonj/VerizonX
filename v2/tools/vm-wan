@@ -1,0 +1,14 @@
+#!/bin/sh
+# DHCP event handler for the isolated ISP segment. Never source lease options.
+[ "$interface" = vxwan0 ] || exit 1
+case "$1" in
+    deconfig)
+        ip -4 addr flush dev vxwan0
+        ;;
+    bound|renew)
+        [ "$ip" = 198.51.100.1 ] && [ "$router" = 198.51.100.2 ] && [ "$subnet" = 255.255.255.0 ] || exit 1
+        ip addr replace "$ip/24" dev vxwan0 || exit 1
+        ip route replace default via "$router" dev vxwan0 || exit 1
+        echo VX_WAN_LEASE_OK >/dev/console
+        ;;
+esac

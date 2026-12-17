@@ -1,0 +1,105 @@
+#!/bin/sh /etc/rc.common
+START=96
+USE_PROCD=1
+start_service(){
+    [ -f /rom/etc/vx-appliance ] || return 1
+    echo "Checking storage" >/tmp/vx-phase
+    echo 0 >/proc/sys/net/ipv4/ip_forward
+    ip link set lo up
+    ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+    grep -q " /overlay " /proc/mounts || { echo "Persistent storage unavailable" >/tmp/vx-phase; return 1; }
+    if [ -f /rom/etc/vx-ab ] && [ ! -e /tmp/vx-mounted ]; then
+        . /rom/etc/vx-mount-ab
+        vx_ab_mount || { [ "$?" = 2 ] && return 0; echo "A/B storage unavailable" >/tmp/vx-phase; return 1; }
+        touch /tmp/vx-mounted
+    fi
+    local home=/etc/verizonx dir=/etc/verizonx/.verizonx-v2-lab bin=/usr/bin/verizonx-gateway
+    mkdir -p "$dir" || return 1
+    [ -e "$dir/dhcp.conf" ] || echo '20 60 100 10.0.0 vlan' >"$dir/dhcp.conf"
+    chown 65534:65534 "$home" "$dir" "$dir/dhcp.conf"
+    chmod 700 "$home" "$dir"
+    local profile
+    profile=$("$bin" vm-profile 2>/dev/null) || {
+        echo "Waiting for ports" >/tmp/vx-phase
+        return 0
+    }
+    echo "Configuring Ethernet" >/tmp/vx-phase
+    set -- $profile
+    local first=$3 minutes=$4 size=$5 prefix=$6 portal=$8 ceiling=$9 last=$(( $3 + $5 - 1 ))
+    echo "[!] VerizonX WAN=$1 LAN=$2 portal=$prefix.$portal" >/dev/console
+    ip link set "$1" down && ip link set "$2" down || return 1
+    ip link set "$1" name vxwan0 && ip link set "$2" name vxlan0 || return 1
+    echo "http://$prefix.$portal:8080/" >/tmp/vx-portal
+    echo "Applying network policy" >/tmp/vx-phase
+    sed "s/192[.]0[.]2[.]/$prefix./g" /etc/vx.nft >/tmp/vx-active.nft
+    {
+        echo "table inet vx_meter {"
+        echo "chain usage { type filter hook forward priority 10; policy accept;"
+        for host in $(seq "$first" "$last"); do
+            echo "ip saddr $prefix.$host counter return"
+            echo "ip daddr $prefix.$host counter return"
+        done
+        echo "}"
+        echo "}"
+    } >>/tmp/vx-active.nft
+    "$bin" vm-rules >>/tmp/vx-active.nft || return 1
+    "$bin" vm-queues >>/tmp/vx-active.nft || return 1
+    nft -f /tmp/vx-active.nft || return 1
+    ip link set vxlan0 up && ip addr add "$prefix.$portal/24" dev vxlan0 || return 1
+    ip addr add 10.15.0.1/30 dev vxlan0 || return 1
+    ip link set vxwan0 up || return 1
+    cat >/tmp/vx-active.conf <<EOF
+interface=vxlan0
+bind-interfaces
+except-interface=lo
+no-hosts
+resolv-file=/tmp/vx-resolv
+domain-needed
+host-record=portal.vx.test,$prefix.$portal
+dhcp-authoritative
+dhcp-range=$prefix.$first,$prefix.$last,255.255.255.0,${minutes}m
+dhcp-option=option:router,$prefix.$portal
+dhcp-option=option:dns-server,$prefix.$portal
+dhcp-lease-max=$ceiling
+EOF
+    touch /tmp/vx-resolv
+    "$bin" vm-dns >>/tmp/vx-active.conf || return 1
+    if [ -e /tmp/vx-trial ]; then
+        nft add table inet trial || return 1
+        nft 'add chain inet trial block { type filter hook input priority -120; policy drop; }' || return 1
+        nft 'add rule inet trial block iifname "lo" accept' || return 1
+        procd_open_instance trial
+        procd_set_param env VX_PREFIX="$prefix" VX_PORTAL="$portal"
+        procd_set_param command /etc/vx-ab-watch
+        procd_close_instance
+    else
+        echo 1 >/proc/sys/net/ipv4/ip_forward
+    fi
+    local instance
+    for instance in wan dns policy gateway; do
+        procd_open_instance "$instance"
+        if [ -f /tmp/vx-trial ]; then
+            procd_set_param env VX_PREFIX="$prefix" VX_PORTAL="$portal" VX_POOL="$size" VX_FIRST="$first" VX_DIRECT=1 VX_DATA_HOME="$home" VX_PORT=8788 VX_SESSIONS="${12:-0}"
+        else
+            procd_set_param env VX_PREFIX="$prefix" VX_PORTAL="$portal" VX_POOL="$size" VX_FIRST="$first" VX_DIRECT=1 VX_DATA_HOME="$home" VX_MANAGED_TTY=auto VX_PORT=8788 VX_SESSIONS="${12:-0}"
+        fi
+        case "$instance" in
+            wan) procd_set_param command /sbin/udhcpc -f -B -i vxwan0 -s /etc/vx-wan -t 5 -T 2 -A 5 ;;
+            dns) procd_set_param command /usr/sbin/dnsmasq -k -C /tmp/vx-active.conf --dhcp-leasefile=/tmp/vx-dhcp.leases ;;
+            policy) procd_set_param command "$bin" vm-policy ;;
+            gateway)
+                procd_set_param user nobody
+                procd_set_param group dialout
+                if [ -f /rom/etc/vx-ab ]; then
+                    procd_set_param command "$bin"
+                else
+                    procd_set_param command "$bin" ota-supervisor
+                fi ;;
+        esac
+        procd_set_param stderr 1
+        procd_set_param stdout 1
+        procd_set_param respawn 3600 3 8
+        procd_close_instance
+    done
+    echo "Network configured" >/tmp/vx-phase
+}

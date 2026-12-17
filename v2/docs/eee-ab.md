@@ -1,0 +1,92 @@
+# VerizonX v2 · Eee i686 BIOS A/B test
+
+## Local hardware monitor
+
+The stable-channel candidate `artifacts/eee/VerizonX-eee-ab-monitor.img.gz` adds
+a supervised status screen on tty1. It does not change the existing test release.
+Use a spare disk only. The older image needs both Ethernet adapters before boot.
+
+The screen refreshes every three seconds. With the default port roles, connect
+the UE306 when prompted. During initial startup VerizonX retries the port check
+automatically. A detected adapter is not necessarily linked; a link does not
+guarantee a WAN address or internet access. USB serial detection identifies
+the adapter, not coin pulses. Listening means the local TCP socket is open.
+
+The six newest events appear on screen. The authenticated System Log reads
+up to 64 hardware events from RAM, cleared on reboot. The private enrollment
+code is only on the console, never in those events. Do not share photos of it.
+
+VM check: set `VX_MONITOR_TEST=1` when running `tools/ab_panel.py` in the Eee
+test environment. It connects a virtual USB LAN adapter late and verifies
+hardware events via the signed-in browser with an emulated FTDI adapter.
+
+## Choose the correct image
+
+- `artifacts/eee/VerizonX-eee-ab-test-channel.img.gz`: isolated test only.
+  Its built-in GitHub client is pinned to [test release 62](https://github.com/evorajhonj/VerizonX/releases/tag/v2.0.0-ab-test.62).
+  It uses a lab public key, not the deployment key. Do not deploy to paying customers.
+- `artifacts/eee/VerizonX-eee-ab.img.gz`: stable-channel **candidate** for the latest public
+  release. Does not accept the lab key. No stable A/B update published.
+- A .vxb file is not a disk image. Never write it directly to a disk.
+  Single-slot images and v1 cannot install these updates. A one-time A/B install is required.
+  Do not overwrite an existing installation. Automated migration from older layouts is not included.
+
+For a bench check, verify the matching .sha256, write the whole test-channel
+image to a spare drive (1 GB or larger) and follow the [wired setup](eee-1000ha.md).
+Disconnect the original disk and any duplicate A/B media before boot.
+Use only synthetic test records. Record the initial values and export a backup.
+Check clock, DNS and WAN. Select **System → Updates → Check and stage update**.
+After verification, restart in a maintenance window, with no active sales.
+Allow automatic restarts for installation, trial and normal boot. Verify the
+active build and the original records before allowing any customers.
+If a hard hang prevents restart, a power cycle may be needed to return to the
+previous selection. No hardware watchdog has been qualified on the Eee.
+
+## Disk contract (753 MiB; fixed MBR, legacy BIOS only)
+
+| Partition | Role | Installer writes |
+| --- | --- | --- |
+| 1 | 48 MiB boot filesystem, GRUB, two kernel files, signed sequence floor | inactive kernel, floor and boot choices only |
+| 2 | 96 MiB system A, SquashFS and disposable overlay | only while B runs |
+| 3 | 96 MiB system B, SquashFS and disposable overlay | only while A runs |
+| 4 | 512 MiB persistent ext4 | live state plus a temporary trial copy |
+
+The boot service derives the disk from /rom, checks partition geometry and
+mount identities, rechecks the Ed25519 signature, schema, product, hashes,
+size and sequence, then verifies the inactive kernel and root readback.
+No update writes a new MBR, bootloader, active system partition or data image.
+The kernel, drivers, OS, gateway and both UIs ship together; no .vxu overlay
+can shadow the new gateway in this profile.
+
+GRUB consumes the one-use trial *before* starting its kernel. A trial gets a copy of
+the live directory, including the account DB and TLS identity. Inbound access
+is blocked and the reader is not started in managed billing mode. Local admin
+bootstrap and portal listener must both respond for 12 consecutive checks before
+the permanent choice changes. Failure returns to the old slot on restart;
+kernel panic is configured to reboot. A power cut after the flag is consumed
+also returns to the old slot unless the health checks already committed.
+The original live directory stays on partition 4. No stale database snapshot
+is restored over it. This does not protect against disk failure, incompatible
+future software or defects appearing after commit. Keep independent backups.
+Only release backward-compatible schema-9 builds; after a failed trial, use
+a new, strictly higher sequence.
+
+## Release and verification
+
+Only the .vxb and SHA256SUMS were uploaded as a prerelease. No branch updates.
+The GitHub tag identifies the asset, not a v2 source checkout. The same
+Linux 6.12.112 version was repackaged for the test. This exercises replacement
+of both kernel and root, not a kernel-version transition. The signer checks
+the embedded key, sequence and version-matched atl1e, ax88179_178a, cp210x,
+ch341, pl2303 and ftdi_sio modules. Use a matched kernel and root from one build.
+
+The live test runs the Rust download function from WSL against the public
+prerelease and checks the byte-for-byte result. The test harness places those
+bytes in the staging location of an isolated disposable QEMU disk. There is
+no live internet access in the guest. See artifacts/eee/github-prerelease.log
+and ab-{live,failure,interrupt}-{0,1,2}.log. A forced negative health
+decision is injected only in a local fixture. The interruption test stops
+QEMU after GRUB consumes its trial flag. Boot checks include admin HTTPS,
+SQLite integrity, foreign keys, owner, paused paid time, receipt, voucher,
+tariff and a separate file. Physical Eee boot, real coin accounting and a
+single end-to-end on-device download remain outstanding.

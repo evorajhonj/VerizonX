@@ -1,0 +1,28 @@
+#!/bin/sh
+[ "$(cat /sys/block/sda/device/model | tr -d ' ')" = VX14-ROUTER ] || exit 1
+last=unknown
+while :; do
+    a=0; b=0
+    wget -q -T 1 -O - "http://$1/" | grep -q VX_TEST_ORIGIN && a=1
+    wget -q -T 1 -O - "http://$2/" | grep -q VX_TEST_ORIGIN && b=1
+    if [ "$a$b" != "$last" ]; then
+        {
+            echo 'flush chain ip vx_balance path'
+            if [ "$b" = 1 ]; then
+                if [ "$a" = 0 ];then
+                    echo 'add rule ip vx_balance path iifname "vxlan0" meta mark set 102'
+                else
+                    [ "$3" != 1 ] || echo 'add rule ip vx_balance path iifname "vxlan0" udp dport 3074 meta mark set 102'
+                    [ "$4" != 1 ] || echo 'add rule ip vx_balance path iifname "vxlan0" tcp dport { 80, 443 } meta mark set 102'
+                fi
+            fi
+        } >/tmp/vx-path.nft
+        if nft -f /tmp/vx-path.nft;then
+            last="$a$b"
+            echo "$last" >/tmp/vx-path.new && mv /tmp/vx-path.new /tmp/vx-path
+            echo "VX_PATH_$last" >/dev/console
+        fi
+    fi
+    if [ "$last" = "$a$b" ];then touch /tmp/vx-path;fi
+    sleep 2
+done

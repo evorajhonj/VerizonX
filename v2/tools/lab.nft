@@ -1,0 +1,18 @@
+table inet vx_lab {
+    set paid { type ipv4_addr; flags timeout; }
+    chain verify_lan {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "vxlan0" ip saddr 192.0.2.2 ether saddr != 02:00:00:00:00:02 drop
+        iifname "vxlan0" ip saddr 192.0.2.3 ether saddr != 02:00:00:00:00:03 drop
+    }
+    chain captive {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname "vxlan0" ip saddr @paid return
+        iifname "vxlan0" tcp dport 80 redirect to :8080
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        iifname "vxlan0" oifname "vxwan0" ip saddr @paid accept
+        iifname "vxwan0" oifname "vxlan0" ip daddr @paid ct state established,related accept
+    }
+}

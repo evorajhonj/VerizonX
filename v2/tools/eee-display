@@ -1,0 +1,101 @@
+#!/bin/sh
+# Local console only. Never copy raw system logs, MACs or credentials to history.
+umask 077
+log=/tmp/vx-events
+dir=/tmp/vx-hardware
+mkdir -p "$dir" || exit 1
+[ ! -L "$dir" ] || exit 1
+chown 0:20 "$dir"
+chmod 710 "$dir"
+export LC_ALL=C
+event(){
+    printf '%s  %s\n' "$(date +%T)" "$1" >>"$log"
+    tail -n 32 "$log" >"$log.next" && mv "$log.next" "$log"
+    logger -t vx-status "$1"
+    local level=info
+    case "$1" in *missing*|*"not detected"*|*offline*|*"no link"*|*retrying*) level=warn;; *unavailable*) level=err;; esac
+    printf '%s daemon.%s vx-status: %s\n' "$(date '+%a %b %d %T %Y')" "$level" "$1" >>"$dir/events"
+    tail -n 64 "$dir/events" > "$dir/next"
+    mv "$dir/next" "$dir/events"
+}
+link(){
+    if [ ! -e "$1" ]; then echo "not detected"; return; fi
+    driver=$(readlink -f "$1/device/driver")
+    case "$(cat "$1/carrier" 2>/dev/null)" in
+        1) state="link up";;
+        0) state="no link";;
+        *) state="detected";;
+    esac
+    echo "${driver##*/}  $state"
+}
+event "VerizonX status started"
+while :; do
+    onboard=/missing; usb=/missing
+    for dev in /sys/class/net/*; do
+        [ -d "$dev/device" ] && [ ! -d "$dev/phy80211" ] && [ ! -d "$dev/wireless" ] && [ "$(cat "$dev/type")" = 1 ] || continue
+        case "$(readlink -f "$dev/device")" in */usb*/*) usb=$dev;; *) onboard=$dev;; esac
+    done
+    wan=/sys/class/net/vxwan0;lan=/sys/class/net/vxlan0
+    [ -e "$wan" ] || wan=$onboard
+    [ -e "$lan" ] || lan=$usb
+    w=$(link "$wan");l=$(link "$lan")
+    readers=
+    for dev in /sys/class/tty/ttyUSB* /sys/class/tty/ttyACM*;do
+        [ -e "$dev" ] || continue
+        driver=$(readlink -f "$dev/device/driver")
+        readers="$readers ${driver##*/}:${dev##*/}"
+    done
+    readers=${readers:-" not detected"}
+    ip4=$(ip -4 -o addr show dev vxwan0 2>/dev/null | awk 'NR==1{print $4}')
+    ip4=${ip4:-"no lease"}
+    listeners=$(netstat -lnt 2>/dev/null)
+    admin=offline; portal=offline
+    case "$listeners" in *10.15.0.1:8788*) admin=listening;; esac
+    case "$listeners" in *:8080*) portal=listening;; esac
+    data="not mounted"
+    if [ -f /rom/etc/vx-ab ];then
+        grep -q ' /mnt/vxdata ' /proc/mounts && data=mounted
+    elif grep -q ' /overlay ' /proc/mounts;then data=mounted;fi
+    stage=$(cat /tmp/vx-phase 2>/dev/null)
+    stage=${stage:-"Starting"}
+    if [ "$stage" = "Waiting for ports" ]; then
+        if /usr/bin/verizonx-gateway vm-profile >/dev/null 2>&1 && mkdir /tmp/vx-retry 2>/dev/null; then
+            stage="Starting network"
+            event "Ports detected - starting network"
+            ( /etc/init.d/verizonx start; rmdir /tmp/vx-retry ) >/dev/null 2>&1 &
+        fi
+        if [ "$stage" = "Starting network" ]; then :
+        elif [ ! -e "$usb" ]; then stage="Connect USB Ethernet (UE306) - retrying"
+        elif [ ! -e "$onboard" ]; then stage="Onboard Ethernet missing - retrying"
+        else stage="Check saved port assignments - retrying";fi
+    fi
+    if [ -e /tmp/vx-trial ]; then stage="OTA trial - testing services";admin=isolated;portal=isolated;fi
+    [ "$stage" = "$oldstage" ] || event "$stage"
+    [ "$w" = "$oldw" ] || event "WAN: $w"
+    [ "$l" = "$oldl" ] || event "LAN: $l"
+    [ "$ip4" = "$oldip" ] || event "WAN IPv4: $ip4"
+    [ "$readers" = "$oldreaders" ] || event "Serial:$readers"
+    [ "$admin $portal" = "$oldservices" ] || event "Admin: $admin  Portal: $portal"
+    oldstage=$stage;oldw=$w;oldl=$l;oldip=$ip4;oldreaders=$readers;oldservices="$admin $portal"
+    if [ -s "$dir/events" ]; then
+        cp "$dir/events" "$dir/next" && chown 0:20 "$dir/next" && chmod 640 "$dir/next" && mv "$dir/next" "$dir/current"
+    fi
+    proof=/etc/verizonx/.verizonx-v2-lab/enrollment.txt
+    code=
+    if [ "$admin" = listening ] && [ -f "$proof" ] && [ ! -L "$proof" ];then
+        code=$(head -c64 "$proof")
+        case "$code" in *[!a-f0-9]*) code=;; esac
+        [ "${#code}" = 64 ] || code=
+    fi
+    {
+        printf '\033[H\033[2J[!] VerizonX   Linux %s   %s\n\n' "$(uname -r)" "$(date +%T)"
+        printf '[!] %s\n\n' "$stage"
+        printf 'Storage     %s\nWAN         %s  %s\nLAN         %s\nUSB serial %s\n' "$data" "$w" "$ip4" "$l" "$readers"
+        printf 'Admin       %s  https://10.15.0.1:8788/admin/\nPortal      %s  %s\n' "$admin" "$portal" "$(cat /tmp/vx-portal 2>/dev/null)"
+        printf 'Admin client: 10.15.0.2/30\n'
+        [ -z "$code" ] || printf 'Setup code (private):\n%s\n' "$code"
+        printf '\nRecent events\n'
+        tail -n 6 "$log"
+    } >/dev/tty1
+    sleep 3
+done

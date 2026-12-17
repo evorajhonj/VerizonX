@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales · VerizonX v2 preview</title>
+<style>
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Medium.woff2);font-weight:500}
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Bold.woff2);font-weight:700}
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#171932;font:500 14px VX,system-ui;font-variant-numeric:tabular-nums}
+header{background:white;border-bottom:1px solid #e7e8f0}
+main,header div{max-width:1216px;margin:auto;padding:0 32px}
+header div,.row,.bar,.filters,.legend{display:flex;align-items:center;gap:12px}
+header div{height:68px}header strong{font-size:21px;letter-spacing:-1px}header span{color:#6441eb}
+small,.muted,th,p{color:#636882;font-size:13px}small{margin-left:auto}
+h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1.4px}h2{font-size:17px;letter-spacing:-.5px}
+.bar{justify-content:space-between;flex-wrap:wrap;margin:28px 0 20px}p{margin-top:6px}
+button,input,select{appearance:none;background:white;font:inherit;color:inherit;border:1px solid #dde0ed;border-radius:9px;padding:0 14px;height:44px;max-width:100%}
+button,select,summary{cursor:pointer}button:hover,select:hover{background:#eeeafa}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #9886ff}
+#export{background:#5f3ce7;color:white;border:0;display:flex;align-items:center;gap:8px;font-weight:700}#export:hover{background:#472ac5}
+#periods{padding:4px;background:#eaeaf3;border-radius:12px;display:flex}
+#periods button{background:none;border:0;height:38px;font-size:13px;color:#555972}
+#periods [aria-pressed=true]{background:white;color:#5330d2;box-shadow:0 1px 4px #2b235a1c}
+.grid{display:grid;gap:16px;margin-bottom:16px;grid-template-columns:repeat(3,1fr)}
+section{min-width:0;border:1px solid #e5e6ef;border-radius:16px;background:white;padding:22px;box-shadow:0 2px 4px #24235603}
+#metrics section{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.value{font-size:clamp(22px,2.2vw,32px);letter-spacing:-1px;font-weight:700;margin-top:9px}
+#metrics svg{width:32%;max-width:114px}
+.charts{grid-template-columns:1.85fr 1fr}
+.legend{justify-content:space-between;margin-top:13px;font-size:13px}.legend b{margin-left:auto}
+i{display:inline-block;width:10px;height:10px;border-radius:4px}
+#ring{margin:14px auto;width:144px;height:144px;border-radius:50%;display:grid;place-items:center}
+#ring div{width:110px;height:110px;border-radius:50%;background:white;display:grid;align-content:center;text-align:center;font-size:24px;font-weight:bold}
+#ring span{font-size:12px;color:#626780;font-weight:500}
+#bars{height:194px;display:flex;gap:3%;align-items:end;margin:18px 0 0;border-bottom:1px solid #e2e4f1;background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),#eaebf4 calc(25% - 1px) 25%)}
+#bars button{flex:1;min-width:0;position:relative;background:none;height:100%;padding:0;border:0}
+#bars em{display:block;width:100%;max-width:52px;background:#d5ceff;border-radius:6px 6px 0 0;position:absolute;bottom:0;left:50%;transform:translateX(-50%)}
+#bars button:hover em,#bars [aria-pressed=true] em{background:#6943ed}
+#bars span{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);font-size:12px;color:#676c84;white-space:nowrap}
+#detail{height:20px;margin-top:30px;color:#5231c7;font-size:13px}
+.filters{flex-wrap:wrap;gap:8px;margin:18px 0}
+input{flex:1;min-width:140px}select{appearance:auto;padding:0 8px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+td,th{border-bottom:1px solid #eeeff6;padding:14px 8px}th{background:#f7f8fb;font-weight:500}td:last-child,th:last-child{text-align:right;font-weight:bold}
+td span{display:block;color:#676c84;font-size:12px;margin-top:4px}
+.tag{display:inline-block;font-size:12px;border-radius:16px;padding:5px 9px;background:#e4f8ef;color:#106446}.cancel{background:#f3f1f7;color:#696079}
+footer{margin:20px 0 40px;color:#616881;font-size:12px;line-height:1.6}
+#pager{margin:16px 0 0}button:disabled{opacity:.45;cursor:default}
+@media(max-width:930px){main,header div{padding:0 18px}.charts{grid-template-columns:1.5fr 1fr}#metrics svg{display:none}section{padding:16px}.grid{gap:10px}}
+@media(max-width:760px){
+.charts{grid-template-columns:1fr}.bar{margin:18px 0 14px}.tools{width:100%;flex-wrap:wrap;gap:6px}
+#periods{flex:1}#periods button{flex:1;padding:0 6px;height:44px}#export{padding:0 10px}
+#metrics{grid-template-columns:1fr 1fr}#metrics section:first-child{grid-column:1/-1}#metrics section:first-child svg{display:block}
+#metrics section{padding:14px}.value{font-size:22px}#metrics section:first-child .value{font-size:29px}
+#bars{height:148px}#bars span{font-size:10px}#bars{gap:2%}
+#mix{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center}#ring{width:110px;height:110px}#ring div{width:84px;height:84px;font-size:20px}
+.filters{display:grid;grid-template-columns:1fr 1fr}.filters input{grid-column:1/-1;width:100%}select{min-width:0;width:100%}
+table,tbody,td{display:block}thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid #e9eaf1;padding:12px 0;gap:7px}td{border:0;padding:0}td:nth-child(5){grid-area:1/2}td:nth-child(4){grid-area:2/2;text-align:right}td:nth-child(3){color:#656b81}td:nth-child(2){grid-area:2/1}
+#pager{font-size:12px}#pager button{padding:0 10px}.legend{gap:5px;font-size:12px}}
+@media(max-width:460px){main,header div{padding:0 12px}header div{height:57px;gap:6px}header strong{font-size:18px}small{font-size:11px}h1{font-size:26px}#metrics .muted{font-size:12px}#mix{grid-template-columns:1fr}#ring{margin-bottom:0}.tools{font-size:12px}#periods{min-width:198px}#bars span{font-size:9px}}
+</style>
+<header><div><img src="../../portal/assets/VerizonX.svg" width="32" height="32" alt=""><strong>Verizon<span>X</span></strong><small><a style="color:#5434cb" href="admin-preview.html">Admin</a> · Sample data</small></div></header>
+<main>
+<div class="bar"><div><h1>Sales</h1><p id="range"></p></div>
+<div class="row tools"><div id="periods" role="group" aria-label="Report period"><button>Today</button><button>7 days</button><button>30 days</button><button>YTD</button></div>
+<button id="export"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export CSV</button></div></div>
+<div class="grid" id="metrics" aria-live="polite"></div>
+<div class="grid charts"><section><h2>Revenue</h2><p id="caption"></p><div id="bars"></div><div id="detail" aria-live="polite"></div></section>
+<section><h2>Sales by channel</h2><p>Completed payments</p><div id="mix"><div id="ring"></div><div id="legend"></div></div></section></div>
+<section><h2>Transactions</h2><p>Filters apply to the table and CSV export.</p>
+<div class="filters"><input type="search" id="search" aria-label="Search reference or device" placeholder="Search reference or device">
+<select id="channel" aria-label="Payment channel"><option value="">All channels</option><option>Coin</option><option>Voucher</option></select>
+<select id="status" aria-label="Transaction status"><option value="">All statuses</option><option>Completed</option><option>Cancelled</option></select>
+<select id="product" aria-label="Product"><option value="">All products</option><option>Time</option><option>Top-up</option></select>
+<button id="reset">Clear filters</button></div>
+<table aria-label="Sales transactions"><thead><tr><th>Reference / time</th><th>Product / device</th><th>Channel</th><th>Status</th><th>Amount</th></tr></thead><tbody id="list"></tbody></table>
+<div class="bar" id="pager"><span id="count" role="status"></span><div class="row"><button id="prev">Previous</button><button id="next">Next</button></div></div></section>
+<footer>Illustrative transactions only · Asia/Manila · Voucher revenue counts the sale, not redemption. Cancelled attempts contribute no revenue.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), money=n=>'₱'+n.toLocaleString('en-PH',{maximumFractionDigits:2}), sum=rows=>rows.reduce((a,r)=>a+r.amount,0)
+const data=[], chans=['Coin','Voucher'], colors=['#6546e9','#16a59b']
+let seed=125,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+for(let day=0;day<365;day++){
+ let d=new Date(Date.UTC(2026,11,14-day)), n=35+Math.floor(rand()*110)
+ for(let i=n-1;i>=0;i--){
+ let time=Math.floor(i*1440/n),failed=rand()<.06
+ data.push({id:'VX-'+(98000-data.length),date:d.toISOString().slice(0,10),time:[Math.floor(time/60),time%60].map(x=>String(x).padStart(2,'0')).join(':'),device:'Device '+(1+Math.floor(rand()*60)),product:rand()<.35?'Top-up':'Time',channel:chans[Number(rand()<.26)],status:failed?'Cancelled':'Completed',amount:failed?0:[1,5,5,10,10,20][Math.floor(rand()*6)],day,group:Math.floor(time/180),month:d.getUTCMonth()})
+ }}
+let rows=[],matches=[],page=0
+function render(period){
+ const labels=[['00','03','06','09','12','15','18','21'],['Tue','Wed','Thu','Fri','Sat','Sun','Mon'],['15–19','20–24','25–29','30–4','5–9','10–14'],['J','F','M','A','M','J','J','A','S','O','N','D']][period]
+ const months='January February March April May June July August September October November December'.split(' ')
+ const dates=['14 Dec 2026','8–14 Dec 2026','15 Nov – 14 Dec 2026','1 Jan – 14 Dec 2026']
+ $('range').textContent=dates[period]+' · Main vendo'
+ Array.from($('periods').children).forEach((el,j)=>el.setAttribute('aria-pressed',j===period))
+ rows=data.filter(r=>r.day<[1,7,30,348][period])
+ const paid=rows.filter(r=>r.amount), total=sum(paid), groups=labels.map(()=>[])
+ paid.forEach(r=>groups[[r.group,6-r.day,Math.floor((29-r.day)/5),r.month][period]].push(r))
+ const vals=groups.map(sum),peak=Math.max(...vals)
+ $('metrics').innerHTML=['Revenue','Transactions','Avg. sale'].map((name,i)=>{
+ let series=groups.map((g,j)=>[vals[j],g.length,vals[j]/(g.length||1)][i]),min=Math.min(...series)
+ let path=series.map((v,j)=>j*100/(series.length-1)+','+(34-26*(v-min)/(Math.max(...series)-min||1))).join(' ')
+ return '<section><div><div class="muted">'+name+'</div><div class="value">'+[money(total),paid.length.toLocaleString('en-PH'),money(total/paid.length)][i]+'</div></div><svg aria-hidden="true" viewBox="0 0 100 40"><polyline fill="none" stroke="'+[...colors,'#e39025'][i]+'" stroke-width="2.5" stroke-linejoin="round" points="'+path+'"/></svg></section>'
+ }).join('')
+ $('caption').textContent=['3-hour intervals','Daily sales','5-day intervals','Monthly sales'][period]+' · Select a bar for details'
+ $('bars').replaceChildren()
+ groups.forEach((g,j)=>{
+ let b=document.createElement('button'),text=[labels[j]+':00',g[0]?.date,labels[j]+' '+(j<3?'Nov':j===3?'Nov/Dec':'Dec'),months[j]][period]+' · '+money(vals[j])+' · '+g.length+' sales'
+ b.setAttribute('aria-label',text)
+ b.innerHTML='<em style="height:'+100*vals[j]/peak+'%"></em><span>'+labels[j]+'</span>'
+ b.onclick=()=>{for(let el of $('bars').children)el.setAttribute('aria-pressed',el===b);$('detail').textContent=text}
+ $('bars').append(b)
+ })
+ $('bars').lastChild.click()
+ let split=chans.map(c=>sum(paid.filter(r=>r.channel===c))),pct=Math.round(split[0]*100/total)
+ $('ring').style.background='conic-gradient('+colors[0]+' '+pct+'%,'+colors[1]+' 0)'
+ $('ring').innerHTML='<div>'+pct+'%<span>Coin</span></div>'
+ $('legend').innerHTML=chans.map((c,i)=>'<div class="legend"><i style="background:'+colors[i]+'"></i>'+c+'<b>'+money(split[i])+'</b></div>').join('')
+ filter()
+}
+function filter(){
+ matches=rows.filter(r=>['channel','status','product'].every(k=>!$(k).value||$(k).value===r[k])&&(r.id+' '+r.device).toLowerCase().includes($('search').value.trim().toLowerCase()))
+ page=0;table()
+}
+function table(){
+ const start=page*8
+ $('list').innerHTML=matches.slice(start,start+8).map(r=>'<tr><td>'+r.id+'<span>'+r.date+' · '+r.time+'</span></td><td>'+r.product+'<span>'+r.device+'</span></td><td>'+r.channel+'</td><td><span class="tag '+(r.amount?'':'cancel')+'">'+r.status+'</span></td><td>'+money(r.amount)+'</td></tr>').join('')
+ $('count').textContent=matches.length?(start+1)+'–'+Math.min(start+8,matches.length)+' of '+matches.length:'No matches'
+ $('prev').disabled=!page;$('next').disabled=start+8>=matches.length;$('export').disabled=!matches.length
+}
+$('prev').onclick=()=>{page--;table()};$('next').onclick=()=>{page++;table()}
+for(let e of document.querySelectorAll('input,select'))e.oninput=filter
+$('reset').onclick=()=>{for(let e of document.querySelectorAll('input,select'))e.value='';filter()}
+$('export').onclick=()=>{
+ const keys=['id','date','time','device','product','channel','status','amount']
+ const csv=[keys.join(','),...matches.map(r=>keys.map(k=>r[k]).join(','))].join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='VerizonX-sample-sales.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+Array.from($('periods').children).forEach((b,i)=>b.onclick=()=>render(i))
+render(1)
+</script></html>

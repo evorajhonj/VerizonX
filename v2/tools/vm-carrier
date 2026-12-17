@@ -1,0 +1,14 @@
+#!/bin/sh
+# Renew after carrier loss without trusting a PID supplied by an unprivileged process.
+while :; do
+    if [ "$(cat /sys/class/net/vxwan0/carrier 2>/dev/null)" != 1 ]; then
+        echo VX_WAN_LOST >/dev/console
+        while [ "$(cat /sys/class/net/vxwan0/carrier 2>/dev/null)" != 1 ]; do sleep 1; done
+        pid=$(cat /var/run/vx-uplink.pid 2>/dev/null)
+        case "$pid" in
+            ''|*[!0-9]*|0|1) ;;
+            *) [ "$(cat /proc/$pid/comm 2>/dev/null)" = udhcpc ] && kill -USR1 "$pid" ;;
+        esac
+    fi
+    sleep 1
+done

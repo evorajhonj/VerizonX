@@ -1,0 +1,169 @@
+#!/bin/sh /etc/rc.common
+START=96
+USE_PROCD=1
+start_service(){
+    ip link set lo up
+    ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+    if [ "$(cat /sys/block/sda/device/model 2>/dev/null | tr -d ' ')" = VX14-ROUTER ] && [ "$(cat /sys/block/sdb/device/model 2>/dev/null | tr -d ' ')" = VX17-STATE ]; then
+        mkdir -p /etc/verizonx
+        mount -t ext4 -o nodev,nosuid /dev/sdb /etc/verizonx || { echo VX_STATE_FAILED >/dev/console; return 1; }
+        touch /tmp/vx-state-mounted
+        echo VX_STATE_MOUNTED >/dev/console
+    fi
+    if [ -f /etc/vx-recovery ]; then
+        echo VX_RECOVERY_LOCAL_ONLY >/dev/console
+        return 0
+    fi
+    local mac vm first size prefix direct manager
+    first=2; size=2; prefix=192.0.2; direct=0
+    vm=0
+    mac=$(cat /sys/class/net/eth0/address 2>/dev/null)
+    case "$mac" in
+        02:56:58:00:00:06)
+            ip link set eth0 up
+            ip addr add 203.0.113.2/24 dev eth0
+            procd_open_instance spare
+            procd_set_param command /usr/bin/verizonx-gateway vm-backup-origin
+            procd_close_instance
+            return 0;;
+        02:56:58:00:00:03)
+            ip link set eth0 up
+            ip addr add 198.51.100.2/24 dev eth0
+            procd_open_instance modem
+            procd_set_param command /usr/sbin/dnsmasq -k -C /dev/null --port=0 --interface=eth0 --bind-interfaces --dhcp-authoritative --dhcp-range=198.51.100.1,198.51.100.1,255.255.255.0,10m --dhcp-option=option:router,198.51.100.2 --dhcp-leasefile=/tmp/modem.leases
+            procd_close_instance
+            ip addr add 203.0.113.2/32 dev lo || return 1
+            procd_open_instance backup_origin
+            procd_set_param command /usr/bin/verizonx-gateway vm-backup-origin
+            procd_close_instance
+            procd_open_instance origin
+            procd_set_param command /usr/bin/verizonx-gateway vm-origin
+            procd_close_instance
+            return 0;;
+        02:00:00:00:00:02)
+            ip link set eth0 up
+            return 0;;
+        "") ;;
+        *)
+            [ "$(cat /sys/block/sda/device/model | tr -d ' ')" = VX14-ROUTER ] || return 1
+            local lan_dev wan_dev second minutes profile
+            profile=$(/usr/bin/verizonx-gateway vm-profile) || { echo VX_PORT_MISSING >/dev/console; return 1; }
+            /usr/bin/verizonx-gateway vm-dns >/tmp/vx-local.conf || { echo VX_DNS_REJECTED >/dev/console; return 1; }
+            /usr/bin/verizonx-gateway vm-rules >/tmp/vx-local.nft || { echo VX_RULES_REJECTED >/dev/console; return 1; }
+            set -f
+            set -- $profile
+            set +f
+            [ "$#" = 12 ] || return 1
+            local sessions="${12}" portal="$8" ceiling="$9" uplink="${10}" router="${11}"
+            wan_dev=$1; lan_dev=$2; first=$3; minutes=$4; size=$5; prefix=$6; manager=$7; last=$((first + size - 1))
+            second=$((first + 1))
+            ip link set "$lan_dev" down || return 1
+            ip link set "$wan_dev" down || return 1
+            ip link set "$lan_dev" name vxlan0 || return 1
+            ip link set "$wan_dev" name vxwan0 || return 1
+            exec 2>/dev/console
+            /usr/bin/verizonx-gateway vm-fabric >/tmp/vx-fabric || return 1
+            local bridge secondary gaming browsing tether ads nat radio primary backup radio_ap radio_wan
+            read -r bridge secondary gaming browsing tether ads nat radio primary backup </tmp/vx-fabric || return 1
+            . /etc/vx-fabric
+            vx_fabric || return 1
+            echo VX_PORTS_OK >/dev/console
+            echo "VX_ROOT_SECTORS=$(cat /sys/class/block/sda2/size)" >/dev/console
+            sed -e "s/192[.]0[.]2[.]3 /192.0.2.$second /g" -e "s/192[.]0[.]2[.]2 /192.0.2.$first /g" /etc/vx.nft >/tmp/vx-active.nft || return 1
+            sed -e "s/192[.]0[.]2[.]0,static/192.0.2.$first,192.0.2.$last/" -e "s/dhcp-lease-max=2/dhcp-lease-max=$ceiling/" -e "/^dhcp-host=/s/192[.]0[.]2[.]3,/192.0.2.$second,/g" -e "/^dhcp-host=/s/192[.]0[.]2[.]2,/192.0.2.$first,/g" -e "s/,10m$/,${minutes}m/" /etc/vx-dns.conf >/tmp/vx-active.conf || return 1
+            sed -i "s/192[.]0[.]2[.]1$/192.0.2.$portal/" /tmp/vx-active.conf || return 1
+            sed -i "s/192[.]0[.]2[.]/$prefix./g" /tmp/vx-active.nft /tmp/vx-active.conf || return 1
+            if [ "$manager" != vlan ];then
+                direct=1
+                sed -i "s/vxmgmt0\" ip saddr/vxlan0\" ether saddr $manager ip saddr/" /tmp/vx-active.nft || return 1
+            fi
+            {
+                echo "table inet vx_meter {"
+                echo "chain usage { type filter hook forward priority 10; policy accept;"
+                for host in $(seq "$first" "$last"); do
+                    echo "ip saddr $prefix.$host counter return"
+                    echo "ip daddr $prefix.$host counter return"
+                done
+                echo "}"
+                echo "}"
+            } >>/tmp/vx-active.nft
+            cat /tmp/vx-local.conf >>/tmp/vx-active.conf || return 1
+            cat /tmp/vx-local.nft >>/tmp/vx-active.nft || return 1
+            /usr/bin/verizonx-gateway vm-queues >>/tmp/vx-active.nft || return 1
+            vx_rules || return 1
+            nft -f /tmp/vx-active.nft || return 1
+            ip link set vxlan0 up || return 1
+            ip addr add "$prefix.$portal/24" dev vxlan0 || return 1
+            if [ "$direct" = 1 ]; then
+                ip addr add 10.15.0.1/30 dev vxlan0 || return 1
+                echo VX_DIRECT_UP >/dev/console
+            else
+                ip link add link vxlan0 name vxmgmt0 type vlan id 15 || return 1
+                ip addr add 10.15.0.1/30 dev vxmgmt0 || return 1
+                ip link set vxmgmt0 up || return 1
+                echo VX_VLAN_UP >/dev/console
+            fi
+            vx_radio_services
+            ip link set vxwan0 up || return 1
+            if [ "$uplink" = dhcp ]; then
+                procd_open_instance uplink
+                procd_set_param command /sbin/udhcpc -p /var/run/vx-uplink.pid -f -i vxwan0 -s /etc/vx-wan -t 5 -T 2 -A 3
+                procd_set_param respawn 3600 2 5
+                procd_close_instance
+            else
+                ip addr replace "$uplink/24" dev vxwan0 || return 1
+                ip route replace default via "$router" dev vxwan0 || return 1
+                echo VX_WAN_STATIC_OK >/dev/console
+            fi
+            if /usr/bin/verizonx-gateway vm-vlans >/tmp/vx-tags; then
+                . /etc/vx-segments
+                local vid kind net low high
+                while read -r vid kind net low high; do
+                    vx_segment "$vid" "$kind" "$net" "$low" "$high" || echo VX_TAG_FAILED >/dev/console
+                done </tmp/vx-tags
+            else
+                echo VX_TAG_PROFILE_REJECTED >/dev/console
+            fi
+            echo 1 >/proc/sys/net/ipv4/ip_forward || return 1
+            procd_open_instance logs
+            procd_set_param command /etc/vx-log-snapshot
+            procd_close_instance
+            procd_open_instance carrier
+            procd_set_param command /etc/vx-carrier
+            procd_set_param respawn 3600 2 5
+            procd_close_instance
+            procd_open_instance dns
+            procd_set_param command /usr/sbin/dnsmasq -k -C /tmp/vx-active.conf --dhcp-leasefile=/tmp/vx-dhcp.leases
+            procd_set_param stderr 1
+            procd_close_instance
+            procd_open_instance policy
+            procd_set_param env VX_PREFIX="$prefix" VX_PORTAL="${portal:-1}" VX_SESSIONS="${sessions:-0}" VX_DIRECT="$direct" VX_POOL="$size" VX_FIRST="$first"
+            procd_set_param command /usr/bin/verizonx-gateway vm-policy
+            procd_set_param stderr 1
+            procd_close_instance
+            vm=1;;
+
+    esac
+    local home=/etc/verizonx
+    mkdir -p "$home"
+    chown 65534:65534 "$home"
+    chmod 700 "$home"
+    if [ -s "$home/.verizonx-v2-lab/lab-v2.sqlite3" ];then
+        echo VX_DATABASE_REOPEN >/dev/console
+    fi
+    procd_open_instance gateway
+    procd_set_param user nobody
+    if [ "$vm" = 1 ]; then
+        procd_set_param group dialout
+    fi
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_set_param env VX_DATA_HOME="$home" VX_PREFIX="$prefix" VX_PORTAL="${portal:-1}" VX_SESSIONS="${sessions:-0}" VX_DIRECT="$direct" VX_POOL="$size" VX_FIRST="$first" VX_PORT=8788 VX_VM="$vm" VX_MANAGED_TTY=auto
+    if [ "$vm" = 1 ];then
+        procd_set_param command /usr/bin/verizonx-gateway vm-launch
+    else
+        procd_set_param command /usr/bin/verizonx-gateway
+    fi
+    procd_set_param respawn 3600 2 5
+    procd_close_instance
+}

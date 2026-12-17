@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+cd /etc/verizonx
+./peer 0 sleep 600 &
+phone=$!
+./peer 0 sleep 600 &
+isp=$!
+sleep 2
+iw phy phy1 interface add wlan1 type managed
+iw phy phy3 interface add wlan3 type managed
+iw phy phy1 set netns "$phone"
+iw phy phy3 set netns "$isp"
+client(){ ./peer "$phone" "$@"; }
+origin(){ ./peer "$isp" "$@"; }
+client ip link set lo up
+origin ip link set lo up
+origin hostapd -B /tmp/isp
+client wpa_supplicant -B -i wlan1 -D nl80211 -c /tmp/phone
+for i in $(seq 1 45); do
+    iw dev vxwan1 link | grep -q 'SSID: VX-ISP' && client iw dev wlan1 link | grep -q 'SSID: VM' && break
+    sleep 1
+done
+client iw dev wlan1 link | grep 'SSID: VM'
+iw dev vxwan1 link | grep 'SSID: VX-ISP'
+echo VX_RADIOS_PAIRED
+client ip addr add 192.0.2.8/24 dev wlan1
+client ip route add default via 192.0.2.1
+origin ip addr add 203.0.113.2/24 dev wlan3
+origin /usr/bin/verizonx-gateway vm-backup-origin &
+for i in $(seq 1 40);do
+    grep -q '^01' /tmp/vx-path && break
+    sleep 1
+done
+grep '^01' /tmp/vx-path
+fetch(){ client wget -T 6 -qO- http://203.0.113.2/; }
+fetch | grep -q buy
+echo VX_CAPTIVE_OK
+# Synthetic paid lease for forwarding only. The gateway refreshes this set.
+passed=0
+for i in $(seq 1 12);do
+    nft add element inet vx_lab paid '{ 192.0.2.8 timeout 3s }'
+    if fetch | grep -q VX_TEST_ORIGIN;then
+        echo VX_FORWARDED
+        passed=1
+        break
+    fi
+done
+if [ "$passed" != 1 ];then
+    ip route show table 102
+    nft list chain inet vx_lab forward
+    nft list chain ip vx_egress uplink
+    exit 1
+fi
+sleep 5
+fetch | grep -q buy
+echo VX_CAPTIVE_AGAIN

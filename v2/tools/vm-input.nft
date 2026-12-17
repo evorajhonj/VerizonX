@@ -1,0 +1,20 @@
+table inet vx_input {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        iifname "vxmgmt0" ip saddr 10.15.0.2 ip daddr 10.15.0.1 tcp dport 8788 accept
+        tcp dport 8788 drop
+        iifname "vxlan0" ip daddr 10.15.0.1 tcp dport 8790 accept
+        tcp dport 8790 drop
+        iifname "vxwan0" udp sport 67 udp dport 68 accept
+        ct state established,related accept
+        iifname "vxlan0" udp dport {53,67} accept
+        iifname "vxlan0" tcp dport {53,8080} accept
+    }
+}
+table ip vx_egress {
+    chain uplink {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname "vxwan0" ip saddr 192.0.2.0/24 masquerade
+    }
+}

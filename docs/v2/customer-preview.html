@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f6fb">
+<title>My WiFi · VerizonX preview</title>
+<style>
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Medium.woff2);font-weight:500}
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Bold.woff2);font-weight:700}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--ink:#181b36;--muted:#606682;--accent:#6141df;--line:#e5e6f1;--pad:clamp(18px,3vw,30px)}
+body{margin:0;background:#f5f6fb;color:var(--ink);font:500 15px/1.5 VX,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{width:min(946px,92%);margin:auto}
+.row,button,h2,.brand,.status{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+header .row{height:76px}
+.brand{font-size:23px;letter-spacing:-1.1px;font-weight:700}
+.brand span,h2 svg,.link{color:var(--accent)}
+.brand img{width:36px}
+.status{font-size:13px;color:#116951;background:#e5f8f1;gap:8px;padding:6px 12px;border-radius:30px}
+.status:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.status.idle{color:var(--muted);background:#eff0f7}
+.status.paused{color:#895411;background:#fff2d8}
+main{padding:clamp(30px,8vh,90px) 0 25px}
+.layout{display:grid;grid-template-columns:1.17fr 1fr;gap:22px}
+.panel,dialog{border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 6px 24px #29245306;overflow:hidden}
+.session{display:flex;flex-direction:column}
+.hero{background:linear-gradient(115deg,#211f4e 0%,#382678 52%,#6246d7);color:white;position:relative;isolation:isolate;overflow:hidden;padding:var(--pad);display:flex;flex-direction:column;justify-content:center;flex:1;min-height:200px}
+#waves{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke-width:.85;pointer-events:none}
+h1,h2,p,dl,dd{margin:0}
+h1{display:flex;align-items:center;gap:8px;color:#ebe8ff;font-size:15px;font-weight:500}
+h1 svg{width:18px}
+#clock{font-size:clamp(46px,6.6vw,66px);line-height:1.13;letter-spacing:-.048em;font-weight:700;margin:9px 0 15px}
+#meta{font-size:13px;color:#e7e4ff}
+.actions,.info{padding:var(--pad)}
+.actions,form{display:grid;gap:12px}
+button,input,select{font:inherit;border-radius:11px;min-height:48px;width:100%;color:inherit;border:1px solid #dcdfee;background:white}
+button{cursor:pointer;font-weight:700;justify-content:center;padding:10px 14px;min-height:52px;transition:background .15s}
+button:hover{background:#f4f3fd}
+button:disabled{opacity:.55;cursor:not-allowed}
+button svg{width:19px}
+.primary{background:var(--accent);color:white;border-color:transparent;box-shadow:0 3px 6px #432bb024}
+.primary:hover{background:#4e2acb}
+.secondary{background:#f0edff;color:#5332c9;border-color:transparent}
+.secondary:hover{background:#e6e0ff}
+:focus-visible{outline:3px solid #937cf6;outline-offset:3px}
+h2{font-size:19px;letter-spacing:-.55px}
+.info{display:flex;flex-direction:column;justify-content:center}
+table{border-collapse:collapse;width:100%;text-align:left;margin-top:14px}
+th,dt,footer,.sub,label{font-size:13px;color:var(--muted);font-weight:500}
+th{padding:0 0 6px}
+td{padding:9px 0}
+td:first-child{font-weight:700}
+td+td,th+th{text-align:right}
+.device{border-top:1px solid var(--line);padding-top:24px;margin-top:18px}
+dl{margin-top:16px;display:grid;gap:12px}
+dl .row{flex-wrap:wrap;gap:4px 12px}
+dd{font-size:14px}
+footer{margin-top:22px}
+summary{cursor:pointer;padding:10px 0}
+details{max-width:480px;margin:auto;text-align:center}
+details div{background:#fff;padding:18px;border-radius:14px;text-align:left;display:grid;gap:10px}
+select,input{padding:10px;font-size:16px}
+select{margin-top:4px}
+dialog{width:min(390px,94%);padding:24px;color:inherit;max-height:92vh;overflow:auto}
+dialog::backdrop{background:#13133280;backdrop-filter:blur(4px)}
+dialog h2{margin-bottom:4px}
+dialog .sub{margin-bottom:14px}
+dialog .actions{padding:0;gap:10px}
+#amount{font-size:38px;font-weight:700;letter-spacing:-1px}
+#balance{text-align:center;background:#f5f3ff;padding:14px;border-radius:14px;margin:12px 0;color:#392679}
+#seconds{color:#5832cb}
+#notice{color:#43338c;font-size:14px;text-align:center}
+#notice:empty{display:none}
+#invalid{font-size:13px;color:#a22638}
+#voucherCode{text-transform:uppercase}
+@media(max-width:760px){
+.wrap{width:min(100% - 28px,490px)}
+header .row{height:62px}
+.brand{font-size:20px;gap:8px}.brand img{width:30px}
+.status{font-size:12px;padding:5px 10px}
+main{padding:16px 0}
+.layout{grid-template-columns:1fr;gap:14px}
+.panel{border-radius:16px}
+.hero{min-height:0;padding:21px}
+#clock{font-size:clamp(44px,12.7vw,58px);margin:6px 0 8px}
+h1{font-size:14px}
+h2{font-size:17px}
+.actions{padding:16px;gap:10px}
+button{min-height:48px;font-size:14px}
+.info{padding:19px}
+table,dl{margin-top:10px}td{padding:6px 0}th{padding-bottom:2px}
+.device{margin-top:13px;padding-top:16px}
+dl{gap:7px}dd{font-size:13px}
+footer{margin-top:10px}
+}
+@media(max-width:360px){.info,.actions,.hero{padding:14px}#meta,dt,dd{font-size:12px}.brand{font-size:19px}dialog{padding:16px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style></head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="add" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+<symbol id="ticket" viewBox="0 0 24 24"><path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM15 8v2m0 4v2"/></symbol>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5.5 12q6.5-6 13 0M9 16q3-3 6 0M12 20h.01" stroke-width="2.3"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+</defs></svg>
+<header><div class="row wrap">
+<div class="brand"><img alt="" src="../../portal/assets/VerizonX.svg"><div>Verizon<span>X</span></div></div>
+<div role="status" class="status" id="state">Online</div>
+</div></header>
+<main class="wrap">
+<div class="layout">
+<section class="panel session" aria-labelledby="heading">
+<div class="hero">
+<svg id="waves" viewBox="0 0 490 207" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="glow"><stop stop-color="#baa4ff" stop-opacity="0"/><stop offset=".65" stop-color="#a392ff" stop-opacity=".6"/><stop offset="1" stop-color="#e6d9ff" stop-opacity=".9"/></linearGradient></defs></svg>
+<h1 id="heading"><svg aria-hidden="true"><use href="#time"/></svg>Time remaining</h1>
+<div id="clock" role="timer">00:42:16</div>
+<p id="meta">Main vendo · 3 pauses left</p>
+</div>
+<div class="actions">
+<button class="primary" id="buy"><svg aria-hidden="true"><use href="#add"/></svg><span>Add time</span></button>
+<button class="secondary" id="toggle"><svg aria-hidden="true"><use href="#pause"/></svg><span>Pause time</span></button>
+<button id="redeem"><svg aria-hidden="true"><use href="#ticket"/></svg>Use voucher</button>
+<p id="notice" role="status"></p>
+</div></section>
+<section class="panel info" aria-labelledby="rates">
+<h2 id="rates"><svg aria-hidden="true"><use href="#wifi"/></svg>WiFi rates</h2>
+<table aria-labelledby="rates"><thead><tr><th scope="col">Price</th><th scope="col">Time</th></tr></thead>
+<tbody><tr><td>₱1</td><td>15 minutes</td></tr><tr><td>₱5</td><td>1 hour</td></tr><tr><td>₱10</td><td>3 hours</td></tr></tbody></table>
+<h2 class="device"><svg aria-hidden="true"><use href="#phone"/></svg>My device</h2>
+<dl><div class="row"><dt>IP address</dt><dd>10.0.0.20</dd></div>
+<div class="row"><dt>MAC address</dt><dd>02:00:00:00:00:01</dd></div></dl>
+</section>
+</div>
+<footer><details><summary>Preview controls</summary><div>
+<label>Session<select id="scenario"><option>Online</option><option>Paused</option><option>No active session</option><option>Coin slot busy</option><option>Cooldown</option><option>Internet outage</option><option>Reader offline</option></select></label>
+<p>Simulation only. Test voucher: <strong>WIFI60</strong>. Changing scenarios resets sample data.</p>
+<button id="reset">Reset preview</button>
+</div></details></footer>
+</main>
+<dialog id="slot" aria-labelledby="slotTitle">
+<h2 id="slotTitle">Insert coin</h2>
+<div class="row sub"><span>Main vendo</span><strong id="seconds"></strong></div>
+<p id="message" role="status"></p>
+<div id="balance" aria-live="polite"><div id="amount"></div><div id="credit"></div></div>
+<div class="actions">
+<label id="sample">Preview denomination<select id="coin"><option value="1">₱1</option><option value="5">₱5</option><option value="10">₱10</option></select></label>
+<button class="secondary" id="simulate">Simulate coin</button>
+<button class="primary" id="done">Done</button>
+<button id="cancel">Cancel</button></div>
+</dialog>
+<dialog id="voucher" aria-labelledby="voucherTitle">
+<h2 id="voucherTitle">Use voucher</h2>
+<p class="sub">Preview code: WIFI60</p>
+<form><label for="voucherCode">Voucher code</label>
+<input id="voucherCode" required autocomplete="off" maxlength="32" autocapitalize="characters" placeholder="Enter code">
+<p role="alert" id="invalid" hidden></p>
+<button class="primary">Redeem voucher</button>
+<button type="button" id="back">Cancel</button></form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id)
+for(let i=0;i<38;i++){
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+ path.setAttribute('d','M 100 '+(220+i*2)+' C 290 '+(240-i*5)+' 335 '+(204+i*3)+' 415 '+(84+i*3.8)+' S 548 '+(25+i*5)+' 570 '+(65+i*4))
+ path.setAttribute('stroke','url(#glow)')
+ $('waves').append(path)
+}
+const now=()=>performance.now(), duration=sec=>[Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':')
+let mode,remaining,paused,pauses,last,amount,minutes,used,attempts,cooldown,deadline,loading
+const slot=$('slot'),voucher=$('voucher')
+function reset(){
+ previous=""
+ mode=$('scenario').selectedIndex
+ remaining=mode===2?0:2536000
+ paused=mode===1;pauses=paused?2:3;used=false;amount=minutes=attempts=0
+ last=now();cooldown=mode===4?last+30000:0
+ $('notice').textContent='';$('coin').value='1'
+ render()
+}
+let previous=''
+function render(){
+ const stamp=[Math.ceil(remaining/1000),mode,paused,pauses,amount].join('/')
+ if(previous===stamp)return
+ previous=stamp
+ const online=remaining>0,offline=mode===5,held=paused||offline
+ $('state').textContent=offline?'WAN offline':!online?'Not connected':paused?'Paused':'Online'
+ $('state').className='status'+(!online?' idle':held?' paused':'')
+ $('clock').textContent=duration(Math.ceil(remaining/1000))
+ $('meta').textContent=offline?'Internet offline · Time protected':mode===6?'Coin reader offline':amount?'Main vendo · ₱'+amount+' saved':online?'Main vendo · '+pauses+' pause'+(pauses===1?'':'s')+' left':'Main vendo'
+ $('buy').disabled=offline||mode===6
+ $('redeem').disabled=offline
+ $('buy').querySelector('span').textContent=amount?'Continue payment':online?'Add time':'Insert coin'
+ $('toggle').hidden=!online
+ $('toggle').disabled=offline||(!paused&&!pauses)
+ $('toggle').querySelector('span').textContent=paused?'Resume time':'Pause time'
+ $('toggle').querySelector('use').setAttribute('href',paused?'#play':'#pause')
+}
+function tick(){
+ const time=now()
+ if(!paused&&mode!==5)remaining=Math.max(0,remaining-(time-last))
+ if(!remaining)paused=false
+ last=time
+ render()
+ if(slot.open&&!loading){
+  if(deadline){
+   const left=Math.ceil((deadline-time)/1000)
+   if(left<=0){cancelPayment();return}
+   $('seconds').textContent=left+'s'
+  }else if(mode!==3){
+   const left=Math.ceil((cooldown-time)/1000)
+   $('seconds').textContent=left>0?left+'s':''
+   if(left<=0){slot.close();$('notice').textContent='Ready to try again.'}
+  }
+ }
+}
+function addTime(min){
+ tick()
+ if(!remaining)pauses=3
+ remaining+=min*60000
+ $('notice').textContent=min+' minutes added'+(paused?' · Still paused':'')
+ render()
+}
+$('toggle').onclick=()=>{
+ tick()
+ if(!remaining||(!paused&&!pauses))return
+ paused=!paused
+ if(paused)pauses--
+ $('notice').textContent=''
+ render()
+}
+function showBalance(){
+ $('amount').textContent='₱'+amount
+ $('credit').textContent=minutes?'+'+minutes+' minutes':'Waiting for coins'
+ $('done').disabled=!amount
+}
+$('buy').onclick=()=>{
+ if(slot.open)return
+ deadline=0;loading=true
+ $('notice').textContent=''
+ $('slotTitle').textContent='Connecting…'
+ $('seconds').textContent='';$('message').textContent=''
+ for(const id of ['balance','simulate','sample','done'])$(id).hidden=true
+ $('cancel').textContent='Close'
+ slot.showModal()
+ const request=++requestId
+ setTimeout(()=>{
+  if(request!==requestId||!slot.open)return
+  loading=false
+  if(mode===3||now()<cooldown){
+   $('slotTitle').textContent=mode===3?'Coin slot busy':'Please wait'
+   $('message').textContent=mode===3?'Another customer is inserting coins.':'Too many empty attempts.'
+   tick();return
+  }
+  deadline=now()+(amount?30000:15000)
+  $('slotTitle').textContent='Insert coin'
+  $('cancel').textContent=amount?'Save for later':'Cancel'
+  for(const id of ['balance','simulate','sample','done'])$(id).hidden=false
+  showBalance();tick()
+ },400)
+}
+let requestId=0
+$('simulate').onclick=()=>{
+ if(now()>=deadline){cancelPayment();return}
+ const coin=Number($('coin').value)
+ amount+=coin;minutes+=({1:15,5:60,10:180})[coin]
+ deadline=now()+30000;attempts=0
+ $('cancel').textContent='Save for later'
+ showBalance();tick()
+}
+function cancelPayment(){
+ if(!slot.open)return
+ requestId++
+ if(deadline&&!amount&&++attempts>=3){cooldown=now()+30000;attempts=0}
+ if(amount)$('notice').textContent='₱'+amount+' saved for later.'
+ else if(deadline&&now()>=deadline)$('notice').textContent='Coin window expired.'
+ deadline=0;slot.close();render()
+}
+slot.oncancel=e=>{e.preventDefault();cancelPayment()}
+$('cancel').onclick=cancelPayment
+$('done').onclick=()=>{
+ if(!amount||!slot.open||now()>=deadline){cancelPayment();return}
+ const grant=minutes
+ minutes=amount=attempts=deadline=0
+ slot.close();addTime(grant)
+}
+$('redeem').onclick=()=>{
+ $('invalid').hidden=true;$('voucherCode').value=''
+ voucher.showModal();$('voucherCode').focus()
+}
+$('back').onclick=()=>voucher.close()
+voucher.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ const valid=$('voucherCode').value.trim().toUpperCase()==='WIFI60'
+ if(!valid||used){
+  $('invalid').textContent=valid?'Voucher already redeemed.':'Invalid voucher code.'
+  $('invalid').hidden=false;return
+ }
+ used=true;voucher.close();addTime(60)
+}
+$('scenario').onchange=reset
+$('reset').onclick=()=>{$('scenario').selectedIndex=0;reset()}
+reset();setInterval(tick,250)
+</script>
+</body></html>

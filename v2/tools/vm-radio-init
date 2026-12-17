@@ -1,0 +1,59 @@
+#!/bin/busybox sh
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc none /proc
+mount -t sysfs none /sys
+mount -t devtmpfs none /dev
+mkdir -p /run /var/run /tmp /etc /data
+fail(){ echo VX_RADIO_ERROR; cat /tmp/ap /tmp/client /tmp/isp /tmp/wan /tmp/gateway; ls /sys/class/net; readlink -f /sys/class/net/wlan0/phy80211; poweroff -f; }
+grep -qw vx_hwsim=1 /proc/cmdline || poweroff -f
+for m in cfg80211 libarc4 mac80211 cmac ccm; do insmod /$m.ko || fail; done
+insmod /mac80211_hwsim.ko radios=4 || fail
+ip link set lo up
+touch /etc/vx-guest
+unshare -n sleep 155 &
+phone=$!
+unshare -n sleep 155 &
+isp=$!
+sleep 1
+iw phy phy1 set netns "$phone" || fail
+iw phy phy3 set netns "$isp" || fail
+client(){ nsenter -t "$phone" -n "$@"; }
+origin(){ nsenter -t "$isp" -n "$@"; }
+client ip link set lo up
+origin ip link set lo up
+umask 077
+ . /etc/vx-fabric
+vx_radio_config ap wlan0 hostapd || fail
+vx_radio_config wan wlan2 wpa_supplicant || fail
+hostapd /tmp/vx-ap.conf >/tmp/ap 2>&1 &
+origin hostapd /wan-ap >/tmp/isp 2>&1 &
+sleep 2
+client wpa_supplicant -i wlan1 -D nl80211 -c /lan-sta >/tmp/client 2>&1 &
+wpa_supplicant -i wlan2 -D nl80211 -c /tmp/vx-wan.conf >/tmp/wan 2>&1 &
+for i in $(seq 1 35);do
+    grep -q CTRL-EVENT-CONNECTED /tmp/client && grep -q CTRL-EVENT-CONNECTED /tmp/wan && break
+    sleep 1
+done
+grep -q AP-STA-CONNECTED /tmp/ap && grep -q AP-STA-CONNECTED /tmp/isp || fail
+echo VX_RADIO_ASSOCIATED
+ip addr add 192.0.2.1/24 dev wlan0 || fail
+ip addr add 198.51.100.1/24 dev wlan2 || fail
+client ip addr add 192.0.2.2/24 dev wlan1 || fail
+origin ip addr add 198.51.100.2/24 dev wlan3 || fail
+ip route add default via 198.51.100.2 dev wlan2 || fail
+origin verizonx-gateway vm-origin >/tmp/remote 2>&1 &
+VX_HWSIM=1 VX_DATA_HOME=/etc/verizonx verizonx-gateway >/tmp/gateway 2>&1 &
+for i in $(seq 1 20);do
+    client wget -q -T 3 -O /tmp/customer http://192.0.2.1:8080/ && grep -q 'id="buy"' /tmp/customer && break
+    sleep 1
+done
+grep -q 'id="buy"' /tmp/customer || fail
+echo VX_RADIO_PORTAL
+if client wget -q -T 2 -O /dev/null http://192.0.2.1:8080/admin/;then fail;fi
+wget -q -T 6 -O - http://198.51.100.2/ | grep -q VX_TEST_ORIGIN || fail
+echo VX_RADIO_WAN
+origin ip link set wlan3 down || fail
+if wget -q -T 3 -O - http://198.51.100.2/ | grep -q VX_TEST_ORIGIN;then fail;fi
+echo VX_RADIO_LOSS
+poweroff -f

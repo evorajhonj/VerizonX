@@ -1,0 +1,27 @@
+# Sourced only by the disconnected VM service. Profile fields come from vm-vlans.
+vx_segment() {
+    local tag="$1" role="$2" network="$3" low="$4" high="$5"
+    local parent=vxlan0 device="vxt$1" iface="vxt$1"
+    [ "$role" != wan ] || parent=vxwan0
+    ip link add link "$parent" name "$device" type vlan id "$tag" || return 1
+    if [ "$role" = bridge ]; then
+        iface="vxb$tag"
+        ip link add "$iface" type bridge || return 1
+        ip link set "$device" master "$iface" || return 1
+        ip link set "$iface" up || return 1
+    fi
+    ip link set "$device" up || return 1
+    if [ "$role" = wan ]; then
+        nft insert rule inet vx_input input iifname "$iface" udp sport 67 udp dport 68 accept || return 1
+        procd_open_instance "tag$tag"
+        procd_set_param env VX_TAG_IF="$iface" VX_TAG_NET="$network" VX_TAG_LOW="$low" VX_TAG_HIGH="$high"
+        procd_set_param command /sbin/udhcpc -p "/var/run/vx-tag$tag.pid" -f -i "$iface" -s /etc/vx-tag-lease -t 5 -T 2 -A 3
+    else
+        ip addr add "$network.1/24" dev "$iface" || return 1
+        nft insert rule inet vx_input input iifname "$iface" udp sport 68 udp dport 67 accept || return 1
+        procd_open_instance "tag$tag"
+        procd_set_param command /usr/sbin/dnsmasq -k -C /dev/null --port=0 --bind-interfaces --interface="$iface" --except-interface=lo --dhcp-authoritative --dhcp-range="$network.$low,$network.$high,255.255.255.0,10m" --dhcp-leasefile="/tmp/vx-tag$tag.leases"
+    fi
+    procd_set_param respawn 3600 2 5
+    procd_close_instance
+}

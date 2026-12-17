@@ -1,0 +1,20 @@
+/target/
+**/node_modules/
+**/dist/
+*.sqlite*
+*.db*
+.env*
+*.log
+*.tsbuildinfo
+
+.verizonx-v2-lab/
+/artifacts/
+
+# Device state and private signing material
+*.key
+*.pem
+*.der
+*.p12
+*.vxb
+*.vxu
+**/enrollment.txt

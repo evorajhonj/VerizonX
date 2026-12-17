@@ -1,0 +1,14 @@
+#!/bin/sh
+( sleep 10
+  echo "[!] trial service check" >/dev/console
+  netstat -lnt | grep -E "8080|8788" >/dev/console
+  logread | grep -Ei "verizonx|vx.*error|permission denied" | tail -12 >/dev/console
+  echo "[!] probe $VX_PREFIX.$VX_PORTAL" >/dev/console
+) &
+if /usr/bin/verizonx-gateway ab-commit 2>/dev/console; then
+    echo "[!] VX_AB committed" >/dev/console
+else
+    echo "[!] VX_AB rollback" >/dev/console
+fi
+sync
+reboot

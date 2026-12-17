@@ -1,0 +1,55 @@
+[ ! -f /etc/vx-recovery ] || exit 0
+if [ -d /sys/firmware/efi ]; then echo VX_EFI_OK >/dev/console; fi
+(
+    if [ "$(cat /sys/class/net/eth0/address 2>/dev/null)" = 02:00:00:00:00:02 ];then
+        ip link set eth0 up
+        udhcpc -n -q -i eth0 -s /etc/vx-lease -t 35 -T 2 >/dev/console 2>&1 || exit 1
+        for i in $(seq 1 50); do
+            if wget -4 -T 5 -qO /tmp/vx-portal http://portal.vx.test:8080/ && grep -q 'id="buy"' /tmp/vx-portal;then
+                if wget --no-check-certificate -T 2 -qO- https://10.15.0.1:8788/admin/ | grep -q /admin/assets;then
+                    echo VX_CLIENT_FAILED >/dev/console; exit 1
+                fi
+                if grep -q "10.44.0.1" /etc/resolv.conf;then
+                    ip addr add 10.15.0.2/30 dev eth0 || exit 1
+                    echo VX_UNTAGGED_TEST >/dev/console
+                else
+                    ip link add link eth0 name owner15 type vlan id 15 || exit 1
+                    ip addr add 10.15.0.2/30 dev owner15
+                    ip link set owner15 up
+                fi
+                wget --no-check-certificate -T 20 -O /tmp/admin https://10.15.0.1:8788/admin/ >/dev/console 2>&1 || { echo VX_CLIENT_FAILED >/dev/console; exit 1; }
+                grep -q /admin/assets /tmp/admin || exit 1
+                if wget --no-check-certificate -T 3 -qO- https://10.15.0.1:8788/api/v2/status | grep -q uptime; then
+                    echo VX_CLIENT_FAILED >/dev/console; exit 1
+                fi
+                echo VX_MANAGEMENT_OK >/dev/console
+                echo VX_LAN_DHCP_DNS_PORTAL_OK >/dev/console
+                exit 0
+            fi
+            sleep 2
+        done
+        cat /etc/resolv.conf >/dev/console
+        nslookup portal.vx.test 192.0.2.1 >/dev/console 2>&1
+        wget -4 -T 5 -O /tmp/vx-probe http://portal.vx.test:8080/ >/dev/console 2>&1
+        ip addr show eth0 >/dev/console
+        echo VX_CLIENT_FAILED >/dev/console
+        exit 1
+    fi
+    [ "$(cat /sys/class/net/eth0/address 2>/dev/null)" = 02:56:58:00:00:03 ] && exit 0
+    for i in $(seq 1 110); do
+        if wget -qO- http://127.0.0.1:8788/api/v2/bootstrap | grep -q 'configured';then
+            if [ -e /sys/class/net/vxwan0 ];then
+                wget -T 2 -qO- http://198.51.100.2/ | grep -q VX_TEST_ORIGIN || { sleep 1;continue; }
+                echo VX_WAN_ORIGIN_OK >/dev/console
+            fi
+            sync
+            echo VX2_GATEWAY_BOOT_OK >/dev/console
+            exit 0
+        fi
+        sleep 1
+    done
+    ps | grep verizonx >/dev/console
+    logread | grep -E 'verizonx|vx-|gateway|policy|dnsmasq' | tail -16 >/dev/console
+    echo VX2_GATEWAY_BOOT_FAILED >/dev/console
+) &
+exit 0

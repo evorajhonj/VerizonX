@@ -1,0 +1,14 @@
+#!/bin/sh
+# This secondary interface must not change default routes, DNS or management.
+[ -n "$VX_TAG_IF" ] && [ "$interface" = "$VX_TAG_IF" ] || exit 1
+case "$interface" in vxt[0-9]*) ;; *) exit 1 ;; esac
+case "$1" in
+    deconfig) ip -4 addr flush dev "$interface" ;;
+    bound|renew)
+        [ "$subnet" = 255.255.255.0 ] && [ "${ip%.*}" = "$VX_TAG_NET" ] || exit 1
+        host=${ip##*.}
+        case "$host" in ''|*[!0-9]*) exit 1 ;; esac
+        [ "$host" -ge "$VX_TAG_LOW" ] && [ "$host" -le "$VX_TAG_HIGH" ] || exit 1
+        ip -4 addr flush dev "$interface" && ip addr add "$ip/24" dev "$interface"
+        ;;
+esac

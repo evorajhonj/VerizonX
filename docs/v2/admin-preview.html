@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VerizonX · Admin preview</title>
+<style>
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Medium.woff2);font-weight:500}
+@font-face{font-family:VX;src:url(../../portal/assets/Inter-Bold.woff2);font-weight:700}
+*{box-sizing:border-box}
+body{margin:0;color:#181b36;background:#f5f6fb;font:500 14px/1.55 VX,system-ui}
+aside{background:white;border-right:1px solid #e3e6ef;width:244px;position:fixed;inset:0 auto 0 0;overflow:auto;padding:22px 16px}
+.brand,.top,.flow,.actions,article{display:flex;gap:12px;align-items:center}
+.brand{font-size:21px;font-weight:700;letter-spacing:-1px;margin:0 10px 24px}
+b,a{color:#5d3dd8}
+button,select,a{font:inherit;cursor:pointer;min-height:44px;border:1px solid #dfe1ef;border-radius:10px;padding:10px 15px;background:white;color:#333650;text-decoration:none;max-width:100%}
+button:hover,a:hover{background:#efecff}button:disabled{opacity:.5;cursor:default}
+nav button{width:100%;border:0;text-align:left;font-weight:500;color:#535874}
+nav button:after{content:'›';float:right}
+nav button[aria-current=true]{background:#efecff;color:#542bd9;font-weight:700}
+main{margin-left:244px}
+.top{background:white;min-height:76px;border-bottom:1px solid #e3e6ef;padding:12px 4vw;justify-content:space-between}
+.wrap{padding:30px 4vw;max-width:1220px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:18px;letter-spacing:-.4px}h3{font-size:15px}
+p,small{color:#616780}small{font-size:12px}
+.flow{margin:18px 0;flex-wrap:wrap;gap:6px}.flow button{font-size:13px}
+[aria-pressed=true],.primary{background:#6141df;color:white;border-color:#6141df}
+[aria-pressed=true]:hover,.primary:hover{background:#4b2aba}
+.panel{background:white;border:1px solid #e2e4ed;border-radius:16px;padding:22px;margin-top:16px}
+article{justify-content:space-between;border-bottom:1px solid #eceef5;padding:16px 0}
+article:last-child{border:0;padding-bottom:0}
+article b{font-size:12px;white-space:nowrap}
+.hero{padding:26px;background:linear-gradient(116deg,#20204a,#493396);color:white;border-radius:16px}
+.hero p,.hero small{color:#e1dcff}.hero h2{font-size:24px;margin:10px 0}
+.actions{flex-wrap:wrap;margin-top:18px}
+#progress{height:7px;background:#e4e6f1;border-radius:9px;overflow:hidden;margin:16px 0}
+#progress div{background:#0d998c;height:100%}
+#notice{margin-top:18px;border-left:3px solid #6e52ea;padding-left:14px}
+#mobile{display:none}
+@media(max-width:850px){aside{display:none}main{margin:0}#mobile{display:block;width:100%;margin-bottom:16px}.top{font-size:12px;min-height:60px}.wrap{padding:18px 4vw}.hero,.panel{padding:16px}article{align-items:start;flex-wrap:wrap}.flow button{flex:auto;padding:8px}h1{font-size:25px}.hero h2{font-size:20px}.actions>*{flex:1;min-width:120px}.top a{padding:10px}.top span{max-width:55%}}
+.bootgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.bootgrid .panel{margin-top:0}
+.bootgrid article{padding:12px 0}
+.bootgrid article:last-child{padding-bottom:0}
+.bootgrid article b{color:#13715d;background:#e7f8f1;padding:4px 10px;border-radius:30px}
+.bootgrid small{display:block}
+.bootgrid article span{font-weight:700}
+.bootgrid .failed b{background:#fff1d7;color:#8a5100}
+.health{margin-bottom:16px;position:relative;overflow:hidden}
+.health:after{content:"";position:absolute;border:1px solid #ffffff3b;width:270px;height:270px;border-radius:50%;right:-70px;top:-130px;box-shadow:0 0 0 20px #ffffff08,0 0 0 45px #ffffff08,0 0 0 70px #ffffff08}
+.health h2{font-size:clamp(23px,3vw,32px);letter-spacing:-1px}
+.health>*{position:relative;z-index:1}
+.health small{display:flex;align-items:center;gap:8px;letter-spacing:1px}
+.health small:before{content:"";width:9px;height:9px;background:#44e5ac;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stats .panel{margin:0;padding:16px 20px}
+.stats strong{display:block;font-size:23px;letter-spacing:-.6px}
+.wizard{max-width:490px;margin:4vh auto}
+.wizard article{padding:10px 0}
+.wizard .primary,.wizard button{width:100%;margin-top:14px}
+.wizard h2{font-size:23px;margin:10px 0}
+.wizard .brand{margin:0 0 20px}
+.wizard label{display:block;font-weight:700;margin-top:14px}
+.wizard output{display:block;font-weight:500;border:1px solid #dfe1ef;border-radius:10px;padding:10px 12px;margin-top:5px;color:#555972;background:#f9f9fd}
+body.setup aside,body.setup #tabs,body.setup #heading,body.setup #mobile,body.setup .top a{display:none}
+body.setup main{margin:0}
+body.setup #notice{max-width:490px;margin:auto}
+@media(max-width:1020px){.bootgrid{grid-template-columns:1fr}}
+@media(max-width:580px){.stats{gap:6px}.stats .panel{padding:12px 8px}.stats strong{font-size:18px}.stats small{font-size:11px}.health{padding:20px}.wizard{margin:0 auto 18px}.bootgrid article{gap:6px}}
+</style>
+<aside><div class="brand"><img width="34" src="../../portal/assets/VerizonX.svg" alt=""><span>Verizon<b>X</b></span></div><nav aria-label="Admin groups"></nav></aside>
+<main><div class="top"><span>Admin preview · Sample data</span><a href="sales-preview.html">View sales ↗</a></div>
+<div class="wrap"><select id="mobile" aria-label="Admin group"></select>
+<h1 id="heading"></h1><div class="flow" id="tabs"></div><div id="screen"></div>
+<p id="notice">Planning preview only. No network, device or account changes.</p></div></main>
+<script>
+const groups={"Dashboard":{"Overview":[["D-01","Sales totals by day, week, month and year; revenue trend and channel breakdown"],["D-02","Recent transactions with type, amount, minutes and reference"],["D-03","Live uplink and interface throughput, totals and history graph"],["D-04","System status: uptime, temperature where available, server and coin reader state"],["D-05","System resources: CPU load, memory, storage, board model and architecture"]]},"Customers":{"WiFi users":[["C-01","Connected, paused, disconnected and known devices; search by IP, MAC, alias or hostname"],["C-02","Device profile: edit display name, inspect balance, activity, session and usage graphs"],["C-03","Disconnect a client or pause and resume access"],["C-04","Member and subscriber views with expiry and speed overrides for WiFi users only"],["C-05","Mark and unmark infrastructure access points"],["C-06","Forget inactive devices and clear finished or zero-time sessions"]],"Sessions":[["C-07","Inspect current and past sessions: source, grant, start, remaining time, expiry and status"],["C-08","Grant or adjust time, expiry, pause allowance and session speed for one customer"],["C-09","Send time to all connected WiFi customers"],["C-10","Merge sessions, prevent switching while time remains and control expiry on top-up"],["C-11","Handle randomized device address changes with verified continuity, not automatic credit transfer by MAC alone"]],"Stored credit":[["C-12","Inspect stored coins and transaction history; correct a balance with a recorded reason"],["C-13","Retain confirmed value on cancellation and show it on the next insertion"]],"Access rules":[["C-14","Allow, block or unblock devices with notes and individual upload/download limits"],["C-15","Manage hotspot IP and device bindings"]]},"Rates & passes":{"Time rates":[["R-01","Add, edit, enable or retire peso tiers with duration, pulse mapping and customer notes"],["R-02","Set validity, expiration, pause allowance and directional speed per tier"],["R-03","Select default rates and reset overrides"]],"Data rates":[["R-04","Offer data-based passes with price, allowance, expiry, speed and remaining-data display"]],"Pause policy":[["R-05","Set manual pause availability, low-time visibility threshold and paused validity"],["R-06","Pause billing during a verified upstream outage, independently of customer departure"],["R-07","Auto-pause after disconnect, set a grace interval and optionally resume on return"],["R-08","Configure traffic-idle pause and amount-specific limits or unlimited pauses"],["R-09","Apply an explicitly disclosed pause penalty"]],"Points":[["R-10","Assign points to rates and vouchers, manage customer balances and expose redemption"]],"Spin wheel":[["R-11","Configure opt-in WiFi prizes, odds, eligibility and claim limits; keep the wheel disabled unless authorized"],["R-12","Inspect spin history and reconcile awarded WiFi credits separately from sales"]]},"Vouchers":{"Voucher list":[["V-01","Track unused, redeemed and expired codes by batch, generation date, use time and device"],["V-02","Generate batches with quantity, prefix, length, character set, price, duration and validity"],["V-03","Redeem a code, track use and cap repeated failed entries with a timed ban"],["V-04","Print selected or all unused codes and export batches"],["V-05","Import codes and manage unused or consumed records without erasing past sales"]],"Voucher options":[["V-06","Set custom data, speed, shared user count, start of validity and pause limits"],["V-07","Issue a voucher from a coin purchase or convert remaining time instead of consuming it twice"]],"Print layout":[["V-08","Edit voucher HTML and CSS with constrained placeholders, print preview and sanitized publication"]]},"Payments":{"Coin slot":[["P-01","Choose serial reader, port and baud rate; show reader availability"],["P-02","Configure coin denominations, pulse counts, burst window and debounce"],["P-03","Simulate insertion without a sale and display confirmed coin totals during payment"]],"Insertion rules":[["P-04","Configure insertion countdown, show a waiting dialog, busy rejection and countdown expiry"],["P-05","Limit repeated empty attempts with adjustable count, reset period and cooldown"],["P-06","Prevent new insertions while internet is down and indicate unavailable actions"],["P-07","Configure automatic claiming versus explicit completion of paid time"]],"Additional hardware":[["P-08","Supported boards only: GPIO or serial board mode, signal edge, bias, relay polarity, delay, LEDs and quick rejection"],["P-09","Optional banknote input with separate pulse and debounce settings for WiFi credit"]]},"Sub-Vendo":{"Stations":[["M-01","Discover and approve pending devices; bind, activate, disable, unbind or remove stations"],["M-02","Edit station name, location and description; inspect board, interface, status, firmware, uptime and last seen"],["M-03","Support separately qualified LAN and wireless satellites including an ESP32 profile, including board-specific binding and signal controls"],["M-04","Reserve VLANs or select a station network interface"],["M-05","Display a customer station picker with busy stations unavailable"]],"Station pricing":[["M-06","Assign coin value and a rate set; copy from a source or apply defaults across vendos"],["M-07","Scope voucher batches and points by station using the existing editors"]],"Collections":[["M-08","Filter existing reports by station; show last collection, current cash and total sales"],["M-09","Associate a seller profile and location with a station for collection reporting"]],"Station updates":[["M-10","Check and install compatible station firmware by OTA individually or in a batch"]]},"Sales":{"Transactions":[["S-01","Filter transactions by date, purchase type, channel, device and status; inspect reference, price, time and expiry"],["S-02","Export filtered sales records"]],"Reports":[["S-03","Daily sales reports, selectable periods, transaction counts, average purchase and product breakdown"],["S-04","Inspect cancelled purchases and separate sale, grant and stored-change records"],["S-05","Reset displayed reporting period without destroying financial history"]]},"Portal":{"Appearance":[["U-01","Edit business title, subtitle, footer link, logo, banner and color theme"],["U-02","Preview a draft, discard changes, save reusable themes and publish the active layout locally"],["U-03","Edit sanitized portal HTML and CSS with a live code preview and reusable layouts; no uploaded scripts"],["U-04","Select a theme variant per captive network"]],"Content":[["U-05","Edit announcements and redirect after successful payment"],["U-06","Show or hide available rate lists, payment actions and voucher entry; always retain device details"],["U-07","Manage a media library, rotating banners and coin/countdown sounds"],["U-08","Show an internet status notice and portal alarm"]]},"Network":{"Interfaces":[["N-01","Select WAN and LAN ports, view link status and apply or revert changes"],["N-02","Configure DHCP or static uplink, gateway, DNS and LAN subnet"],["N-03","Set captive address and maximum connected customers"],["N-04","Bridge ports and support additional or hybrid LAN interfaces"],["N-05","Create WAN, LAN or bridged VLANs with tagged interfaces and per-network DHCP"],["N-06","Configure supported WiFi radios, SSID visibility, channel, country, encryption and wireless uplink"]],"DHCP & DNS":[["N-07","Manage DHCP pool, lease duration, DNS servers, leases and static reservations"],["N-08","Maintain local DNS overrides"]],"Bandwidth":[["N-09","Set overall WAN and per-user up/down caps, shared pool and exempt devices"],["N-10","Set application and port priorities with gaming and browsing presets and protocol rules"],["N-11","Configure smart queues, CAKE profile, link layer and overhead for supported hardware"]],"Access filters":[["N-12","Maintain pre-login allowed sites by protocol and port and blocked domains or IPs"],["N-13","Toggle tethering restrictions, ad filtering and modem NAT compatibility"]],"Multi-WAN":[["N-14","Manage multiple uplinks, health targets, failover and traffic policies for browsing and gaming"]]},"System":{"General":[["Y-01","First setup: site language, currency, timezone and host name"],["Y-02","Configure local time, browser sync, manual setting and NTP"],["Y-03","Cron manager: schedule approved actions by day and time, including auto-reboot and outage policies; no shell commands"]],"Administrator accounts":[["Y-04","Set owner username and password, change credentials and review sign-in device history"],["Y-05","Manage login throttling, lockout, protected recovery and management network restrictions and admin HTTPS"],["Y-06","Create or disable operator accounts, assign permissions and edit profile details"],["Y-07","Optional sign-in challenge"]],"Logs":[["Y-08","Live system log, severity, date, tag and text filters; bounded retention"],["Y-09","Filter device activity and events by category and time"]],"Diagnostics":[["Y-10","Inspect hardware identifiers, OS version, network checks, neighbors, sessions and applied access"],["Y-11","Run ping and selectable-server speed tests"],["Y-12","Prepare a redacted bug report"]],"Storage & backup":[["Y-13","Inspect database and disk usage, create encrypted backups, list, download, upload and restore"],["Y-14","Daily scheduled backups, selective restore and previous-database recovery"],["Y-15","Configure inactive-client and redeemed-voucher retention while preserving outstanding credit"],["Y-16","Expand storage on supported disks and reset configuration with a recovery copy"]],"Update Center":[["Y-17","Check versions, release notes and package size; install signed app updates and inspect upgrade logs"],["Y-18","Stage gateway firmware OTA or verified offline packages with compatibility checks and recovery"],["Y-19","Review OTA channels, maintenance window, signed metadata, download progress and recovery history"]],"Power":[["Y-20","Reboot or shut down with explicit confirmation and visible status"]],"Machine trust":[["Y-21","Review and revoke trusted machine identities; require approval for new management relationships"]]},"Central management":{"Gateways":[["F-01","Run an owner-hosted controller with gateway join requests, approval, device list and disconnection"],["F-02","Show last synchronization and distribute scoped WiFi configuration to selected gateways"]]},"Extensions":{"Installed modules":[["X-01","Enable, disable, configure and update compatible WiFi modules behind declared permission boundaries"]],"Marketplace":[["X-02","Browse plugin details, releases and compatibility and install verified packages from a signed catalog"],["X-03","Uninstall a plugin with explicit retention or removal of its own data; never delete the sales ledger"]],"AI & MCP":[["X-04","Configure the optional AI integration and MCP service with visible status and read-only WiFi reports"],["X-05","Create labeled, scoped access keys and review creation and last-use dates; revoke keys"]]}}
+const $=id=>document.getElementById(id)
+const names=Object.keys(groups)
+for(let name of names){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(name)
+ document.querySelector('nav').append(b);$('mobile').add(new Option(name,name))
+}
+$('mobile').onchange=()=>show($('mobile').value)
+function show(name,key){
+ document.body.classList.remove('setup')
+ window.scrollTo(0,0)
+ $('heading').textContent=name;$('mobile').value=name
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.textContent===name))
+ let parts=groups[name];key=key||(name==='System'?'Update Center':Object.keys(parts)[0])
+ $('tabs').replaceChildren()
+ for(let k in parts){
+ let b=document.createElement('button');b.textContent=k;b.setAttribute('aria-pressed',k===key);b.onclick=()=>show(name,k);$('tabs').append(b)
+ }
+ $('screen').innerHTML=(key==='Update Center'?ota:name==='Sales'?'<a class="primary" style="display:inline-block" href="sales-preview.html">Open interactive sales report ↗</a>':'')+
+ '<div class="panel"><h2>'+key+' · planned controls</h2>'+parts[key].map(([id,desc])=>'<article><div>'+desc+'</div><b>'+id+'</b></article>').join('')+'</div>'
+ if(name==='Dashboard')$('screen').innerHTML=bootView()
+ if(key==='Update Center')init()
+}
+const ota='<div class="hero"><small>MAIN VENDO &nbsp; / &nbsp; UPDATE SIMULATOR</small><h2>OpenWrt 25.12.6 · x86-64</h2><p>Owner approval required · No automatic restart</p><div class="actions"><select aria-label="Update target" id="target"><option>Rust application</option><option>Gateway firmware</option><option>WiFi modules</option><option>Station batch</option></select><select id="scenario" aria-label="Scenario"><option>Healthy</option><option>Payment active</option><option>Invalid signature</option><option>Health check failed</option></select></div></div><div class="panel"><h2 id="step" aria-live="polite"></h2><div id="progress"><div></div></div><p id="info"></p><div class="actions"><button class="primary" id="advance"></button><button id="restart">Reset</button></div></div>'
+function init(){
+ let i=0
+ const reset=()=>{i=0;draw()}
+ $('advance').onclick=()=>{i++;draw()}
+ $('restart').onclick=$('target').onchange=$('scenario').onchange=reset
+ function draw(){
+ let s=$('scenario').selectedIndex,t=$('target').selectedIndex
+ let state=[
+ ['Ready to check','Simulate signed release metadata and device eligibility.','Check for updates'],
+ ['Update available', ['App package · service restart','OS image · dual boot slots required','Module package · permission review','3 stations · test one first'][t],'Verify package'],
+ ['Package verified','Simulate taking a verified backup and waiting for open payments.','Run preflight'],
+ ['Ready for approval','No pending payments. Recovery copy verified. This is a simulation.','Approve simulation'],
+ ['Staged', ['New service version selected','Trial boot in the inactive slot','Module staged for activation','Pilot station reconnecting'][t],'Check health'],
+ ['Checks passed',t===3?'Pilot healthy. Remaining stations can be updated.':'Healthy version selected. Balances match the snapshot.',t===3?'Simulate remaining batch':'Complete'],
+ ['Simulation complete','No actual software was installed.','Finished']][i]
+ if(i===2&&s===2)state=['Blocked','Package signature rejected. Keep the installed version.','Blocked']
+ if(i===3&&s===1)state=['Waiting for payment','Do not interrupt the active reservation. Reset to test another outcome.','Waiting']
+ if(i===5&&s===3)state=['Health check failed',t===3?'Batch stopped at the pilot. Remaining stations unchanged.':'Simulation returned to the last compatible version before taking sales.','Stopped']
+ $('step').textContent=state[0];$('info').textContent=state[1];$('advance').textContent=state[2];$('advance').disabled=['Blocked','Waiting','Stopped','Finished'].includes(state[2])
+ $('progress').firstChild.style.width=i*100/6+'%'
+ }
+ reset()
+}
+const bootView=()=>`
+<div class="hero health"><small>MAIN VENDO · ONLINE</small><h2>Hotspot is ready</h2><p>All services started · Uptime 2 min</p></div>
+<div class="stats"><div class="panel"><small>Sales today</small><strong>₱0.00</strong></div><div class="panel"><small>Connected</small><strong>0</strong></div><div class="panel"><small>Paused</small><strong>0</strong></div></div>
+<div class="bootgrid">
+<section class="panel"><h2>System status</h2>
+<article><div>Internet<small>WAN · Built-in Ethernet</small></div><b>Connected</b></article>
+<article><div>Hotspot<small>LAN · TP-Link UE306</small></div><b>Active</b></article>
+<article><div>Coin reader<small>CP2102 · Serial</small></div><b>Detected</b></article>
+<article><div>Session recovery<small>No pending transactions</small></div><b>Complete</b></article>
+</section>
+<section class="panel"><h2>System resources</h2>
+<article>Processor load <span>3%</span></article>
+<article>Memory <span>96 / 512 MiB</span></article>
+<article>Storage <span>1.6 / 32 GB</span></article>
+<article>Download <span>0.02 Mbps</span></article>
+<article>Upload <span>0.01 Mbps</span></article>
+<article>Firmware <span>VerizonX v2 · x86</span></article>
+</section></div>
+<div class="actions"><button class="primary" onclick="show('Payments','Coin slot')">Coin slot</button><button onclick="show('Network','Interfaces')">Network</button><button onclick="show('System','Logs')">Logs</button><button onclick="show('System','Power')">Power</button></div>
+<div class="actions"><button onclick="setup(0)">Preview first boot</button><button onclick="setup(3)">Preview sign-in</button></div>`
+function setup(i){
+ document.body.classList.add('setup')
+ const fields=(label,value)=>'<label>'+label+'<output>'+value+'</output></label>'
+ const views=[
+ '<h2>Set up your admin account</h2>'+fields('Username','admin')+fields('New password','••••••••••••••••')+fields('Confirm password','••••••••••••••••'),
+ '<h2>Confirm your hotspot</h2>'+fields('WAN · Internet','Built-in Ethernet')+fields('LAN · Customers','TP-Link UE306')+fields('Coin reader','CP2102 · Detected')+fields('Region','English · PHP · Asia/Manila'),
+ '<h2>Ready to open</h2><article>Internet<b>Connected</b></article><article>Hotspot LAN<b>Ready</b></article><article>Coin test · sample ₱5<b>Passed</b></article><article>Sales<b>Not started</b></article>',
+ '<h2>Admin sign-in</h2>'+fields('Username','admin')+fields('Password','••••••••••••••••')]
+ $('screen').innerHTML='<section class="panel wizard"><div class="brand"><img src="../../portal/assets/VerizonX.svg" width="32" alt=""><span>Verizon<b>X</b></span></div><small>'+(i===3?'RETURNING OWNER':'FIRST BOOT · '+(i+1)+' / 3')+'</small>'+views[i]+'<button class="primary" id="proceed">'+['Create account','Confirm & test','Start hotspot','Sign in'][i]+'</button><button id="returnDemo">Exit preview</button></section>'
+ $('proceed').onclick=()=>i<2?setup(i+1):show('Dashboard')
+ $('returnDemo').onclick=()=>show('Dashboard')
+ window.scrollTo(0,0)
+}
+if(location.hash==='#setup')setup(0)
+else if(location.hash==='#login')setup(3)
+else if(location.hash==='#ota')show('System')
+else show('Dashboard')
+</script></html>

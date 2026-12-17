@@ -1,0 +1,47 @@
+#!/bin/sh
+# Sourced by the Eee wired profile. Only accept the layout built by build-ab.
+vx_ab_mount() {
+    local id node part parent drive n
+    id=$(awk '$5=="/rom"{print $3;exit}' /proc/self/mountinfo)
+    [ -n "$id" ] || return 1
+    node=$(readlink -f "/sys/dev/block/$id") || return 1
+    part=$(cat "$node/partition") || return 1
+    parent=${node%/*}
+    drive=${parent##*/}
+    case "$drive:$part" in sd[a-z]:2|sd[a-z]:3) ;; *) return 1;; esac
+    [ "$(cat "$parent/${drive}1/start")" = 2048 ] && [ "$(cat "$parent/${drive}4/start")" = 493568 ] || return 1
+    mkdir -p /mnt/vxboot /mnt/vxdata /etc/verizonx || return 1
+    mount -t ext4 -o nodev,nosuid,noexec "/dev/${drive}1" /mnt/vxboot || return 1
+    mount -t ext4 -o nodev,nosuid "/dev/${drive}4" /mnt/vxdata || return 1
+    [ "$(cat /mnt/vxboot/layout)" = VX-EEE-AB1 ] && [ "$(cat /mnt/vxdata/layout)" = VX-EEE-AB1 ] || return 1
+    chmod 700 /mnt/vxboot /mnt/vxdata
+    cat /mnt/vxboot/floor >/tmp/vx-floor
+    echo "[!] VX_AB slot=$part build=$(cat /rom/etc/vx-ab)" >/dev/console
+    cd /mnt/vxdata || return 1
+    mkdir -p live
+    [ ! -L live ] || return 1
+    if grep -qw vxtrial=1 /proc/cmdline; then
+        echo "[!] VX_AB trial" >/dev/console
+        ( sleep 165; echo "[!] VX_AB timeout" >/dev/console; sync; reboot ) </dev/null >/dev/null 2>&1 &
+        [ ! -e trial ] || return 1
+        cp -a live trial || return 1
+        mount -o bind trial /etc/verizonx || return 1
+        touch /tmp/vx-trial
+    else
+        # Only the expendable trial copy is discarded. Never replace live data.
+        if [ -d trial ] && [ ! -L trial ]; then rm -rf /mnt/vxdata/trial || return 1; fi
+        if [ -f live/pending.vxb ]; then
+            if /usr/bin/verizonx-gateway ab-install 2>/dev/console; then
+                echo "[!] VX_AB armed" >/dev/console
+                cd /
+                sync
+                reboot
+                return 2
+            fi
+            echo "[!] VX_AB rejected" >/dev/console
+            mv live/pending.vxb rejected.vxb
+        fi
+        mount -o bind live /etc/verizonx || return 1
+    fi
+    cd /
+}
