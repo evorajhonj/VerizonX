@@ -21,27 +21,17 @@ try{
  if(http) {
    assert.equal(page.url(),"http://10.0.0.1/admin");
    assert.equal(await page.locator('input').count(),0);
-   const [download]=await Promise.all([
-     page.waitForEvent("download"),
-     page.locator("summary").click().then(()=>page.getByText("Download device certificate").click())
-   ]);
-   const ca=new (require("node:crypto").X509Certificate)(require("node:fs").readFileSync(await download.path()));
-   assert.ok(ca.ca);
-   await new Promise((resolve,reject)=>{
-     const sock=require("node:tls").connect({host:"127.0.0.1",port:Number(port),ca:ca.toString(),
-       checkServerIdentity:(_,cert)=>require("node:tls").checkServerIdentity("10.0.0.1",cert)},()=>{
-         sock.end();resolve();
-       });
-     sock.on("error",reject);
-   });
-   console.log("Unpaid admin entry and trusted device certificate for 10.0.0.1 verified");
-   await page.locator("a.open").click();
+   await page.getByText("On the netbook", {exact:false}).waitFor();
+   await page.goto("https://10.0.0.1/admin/");
    await page.waitForURL("https://10.0.0.1/admin/");
  }
  await page.waitForSelector("#vx-user");
  if(process.env.VX_FIRST_SETUP==="1"){
    assert.equal(await page.locator("#vx-code,#vx-confirm").count(),0);
-   assert.equal(await page.getByText("Create admin",{exact:true}).count()>=1,true);
+   await page.fill("#vx-user","admin");
+   await page.fill("#vx-pass","admin");
+   await page.press("#vx-pass","Enter");
+   await page.getByText("Create admin",{exact:true}).first().waitFor();
  }
  await page.fill("#vx-user","bench");
  await page.fill("#vx-pass",process.env.VX_PASSWORD);
@@ -66,7 +56,7 @@ try{
      const rejected=await page.evaluate(async()=> (await fetch("/api/v2/github-update",{method:"POST",headers:{"x-vx2":"local","x-confirm":"OFFLINE"},body:new Uint8Array(5000)})).status);
      assert.equal(rejected,400);
      const response=page.waitForResponse(r=>r.url().endsWith("/api/v2/github-update"),{timeout:150000});
-     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/mobile67/VerizonX-v2-eee-i686.vxb"));
+     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/local68/VerizonX-v2-eee-i686.vxb"));
      await page.getByRole("button",{name:"Continue",exact:true}).click();
      const res=await response;
      assert.equal(res.status(),200);

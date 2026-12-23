@@ -266,14 +266,40 @@ impl App {
 struct Management;
 #[derive(Clone)]
 struct PortalAdmin(String);
-async fn protect(req: Request, next: Next) -> Response {
+#[derive(Clone)]
+struct PrivateLan;
+async fn protect(mut req: Request, next: Next) -> Response {
+    let private = req.extensions().get::<PrivateLan>().is_some();
+    if private {
+        let Some(peer) = req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|p| p.0) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
+        let permitted = setup::on_appliance() && fs::read_to_string("/tmp/vx-private-admin")
+            .ok().is_some_and(|line| {
+                let mut parts = line.split_whitespace();
+                let ip = peer.ip().to_string();
+                let mac = parts.next().unwrap_or("");
+                if parts.next() != Some(ip.as_str()) { return false; }
+                let until = parts.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+                let uptime = fs::read_to_string("/proc/uptime").unwrap_or_default();
+                let now = uptime.split('.').next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(u64::MAX);
+                now < until && fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default().lines()
+                    .any(|l| l.split_whitespace().skip(1).take(2).eq([mac,ip.as_str()]))
+            });
+        if !permitted {
+            return if req.method()==Method::GET && matches!(req.uri().path(), "/admin"|"/admin/") {
+                Html(include_str!("../../../ui/customer/mobile-admin.html").replace("{{IP}}",&peer.ip().to_string())).into_response()
+            } else { StatusCode::FORBIDDEN.into_response() };
+        }
+        req.extensions_mut().insert(peer);
+    }
     let h = req.headers();
     let host = h
         .get(header::HOST)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let secure = req.extensions().get::<Management>().is_some();
-    let scheme = if secure { "https" } else { "http" };
+    let scheme = if secure && !private { "https" } else { "http" };
     let valid_host = if secure {
         match req.extensions().get::<PortalAdmin>() {
             Some(endpoint) => host == endpoint.0,
@@ -290,7 +316,7 @@ async fn protect(req: Request, next: Next) -> Response {
         return StatusCode::FORBIDDEN.into_response();
     }
     let mut res = next.run(req).await;
-    if secure
+    if secure && !private
         && let Some(cookie) = res.headers_mut().get_mut(header::SET_COOKIE)
         && let Ok(s) = cookie.to_str()
     {
@@ -325,29 +351,24 @@ async fn login(
     management: Option<axum::Extension<Management>>,
     peer: Option<axum::Extension<std::net::SocketAddr>>,
     shared: Option<axum::Extension<PortalAdmin>>,
+    private: Option<axum::Extension<PrivateLan>>,
     Json(mut c): Json<auth::Credentials>,
 ) -> Result<Response> {
     c.device = account::device(&h);
     let token = a
         .run(move |s, n| {
             let token = if setup::on_appliance() && !auth::ready(&s.db)? {
-                let ip = peer.ok_or(Error::Unauthorized)?.0.ip();
-                let uptime = fs::read_to_string("/proc/uptime").unwrap_or_default();
-                let age = uptime.split_whitespace().next().and_then(|v| v.parse::<f64>().ok());
-                if management.is_none() || !age.is_some_and(|v| (0.0..600.0).contains(&v)) {
+                if management.is_none() || peer.is_none() || (shared.is_some() && private.is_none())
+                    || c.setup_code.take().as_deref() != Some("admin/admin") {
                     return Err(Error::Unauthorized);
-                }
-                if shared.is_some() {
-                    let leases = fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default();
-                    let mut clients = leases.lines().filter_map(|l| l.split_whitespace().nth(2));
-                    if clients.next() != Some(ip.to_string().as_str()) || clients.next().is_some() {
-                        return Err(Error::Unauthorized);
-                    }
                 }
                 auth::login_inner(&mut s.db, &s.proof, c, n, true)?
             } else {
                 auth::login(&mut s.db, &s.proof, c, n)?
             };
+            if private.is_some() {
+                s.db.execute("UPDATE logins SET expires=?1 WHERE digest=?2", rusqlite::params![n+600_000,auth::digest(&token)])?;
+            }
             if management.is_some() && auth::authorized(&s.db, &auth::digest(&token), n).is_ok() {
                 if setup::confirm_trial(s, n).is_err() {
                     let _ = shop::log(&s.db, n, "System", "Could not confirm port trial", None);

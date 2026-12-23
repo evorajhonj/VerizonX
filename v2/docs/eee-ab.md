@@ -1,5 +1,20 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 68: local maintenance (untested)
+
+On a private, isolated network only, open http://10.0.0.1/admin/ and
+enter the displayed phone IP on the Eee keyboard followed by Enter.
+The local console grants that DHCP address ten minutes. Continue in
+the browser. This HTTP path is **unencrypted**: do not use on public
+WiFi. Sign out, type OFF and press Enter before reconnecting customers.
+This option does not isolate the network for you.
+
+On a blank unit admin / admin is only the factory setup step. Set a
+permanent password (15+ characters) to create the owner. Existing owners
+must use their existing credentials. Private mode is not password recovery.
+HTTPS remains available for existing owners; no certificate is offered
+for download on the HTTP entry page. The following build notes are historical.
+
 ## Build 67: mobile admin before payment
 
 From the hotspot LAN open http://10.0.0.1/admin/ in a regular browser.

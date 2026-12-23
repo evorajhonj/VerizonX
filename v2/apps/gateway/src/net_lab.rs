@@ -65,23 +65,6 @@ async fn only_lan(
             StatusCode::FORBIDDEN.into_response()
         };
     }
-    if shared && request.method()==Method::GET {
-        let mut response = match request.uri().path() {
-            "/admin" | "/admin/" => Some(Html(include_str!("../../../ui/customer/mobile-admin.html")
-                .replace("{{IP}}", &ip)).into_response()),
-            "/admin/verizonx.crt" => Some(match fs::read("/etc/verizonx/mobile-ca.crt") {
-                Ok(der) => ([(header::CONTENT_TYPE,"application/x-x509-ca-cert"),
-                    (header::CONTENT_DISPOSITION,"attachment; filename=VerizonX.crt")],der).into_response(),
-                Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-            }),
-            _ => None,
-        };
-        if let Some(mut page) = response.take() {
-            page.headers_mut().insert(header::CACHE_CONTROL,"no-store".parse().unwrap());
-            page.headers_mut().insert(header::CONTENT_SECURITY_POLICY,"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'".parse().unwrap());
-            return page;
-        }
-    }
     if request.headers().get(header::ORIGIN).is_some_and(|v| {
         v != format!(
             "http://{}",
@@ -381,9 +364,14 @@ async fn serve_portal(app: App) -> std::io::Result<()> {
         )
         .route("/api/v2/customer", get(linked_customer).post(identify))
         .route("/api/v2/command", post(bind_customer))
-        .fallback(|| async { StatusCode::NOT_FOUND })
-        .layer(DefaultBodyLimit::max(4096))
-        .layer(middleware::from_fn(only_lan))
+        .layer(DefaultBodyLimit::max(4096));
+    let lan = if setup::on_appliance() {
+        lan.fallback_service(router(app.clone())
+            .layer(axum::Extension(Management))
+            .layer(axum::Extension(PortalAdmin(portal_ip())))
+            .layer(axum::Extension(PrivateLan)))
+    } else { lan };
+    let lan = lan.layer(middleware::from_fn(only_lan))
         .with_state(app.clone());
     tokio::spawn(async move {
         if axum::serve(

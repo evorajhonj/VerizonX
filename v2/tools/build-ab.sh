@@ -49,9 +49,9 @@ case "$mode" in
         cp "$out/downloaded.vxb" data/live/pending.vxb
     fi ;;
  candidate)
-    name=VerizonX-eee-i686-mobile67
-    echo 67 >tree/floor
-    echo 67 >root/etc/vx-ab
+    name=VerizonX-eee-i686-local68
+    echo 68 >tree/floor
+    echo 68 >root/etc/vx-ab
     test ! -e root/etc/vx-test-feed
     install -m644 "$out/ota.pub" root/etc/vx-update.pub ;;
  base) install -m644 "$out/ota.pub" root/etc/vx-update.pub ;;
@@ -95,8 +95,8 @@ for p in Path("root").rglob("*"):
 PY
     if [ "$mode" = candidate ]; then
         squash base.sq
-        mkdir -p "$out/mobile67"
-        python3 -B "$tools/sign_ab.py" 67 tree/kernel2 base.sq "$HOME/.local/share/verizonx-signing/eee-ota-ed25519.pem" "$out/mobile67/VerizonX-v2-eee-i686.vxb"
+        mkdir -p "$out/local68"
+        python3 -B "$tools/sign_ab.py" 68 tree/kernel2 base.sq "$HOME/.local/share/verizonx-signing/eee-ota-ed25519.pem" "$out/local68/VerizonX-v2-eee-i686.vxb"
     else
     squash next.sq
     mkdir -p "$out/prerelease"

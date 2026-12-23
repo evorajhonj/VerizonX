@@ -385,6 +385,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
 }
 
 function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
+  const [factory, setFactory] = useState(Boolean(setup && plug))
   const [recover, mode] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [showCode, setShowCode] = useState(false)
@@ -394,6 +395,15 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
+    if (factory) {
+      if (data.get("username") !== "admin" || data.get("password") !== "admin") {
+        setError("First use: enter admin / admin.")
+        return
+      }
+      setError("")
+      setFactory(false)
+      return
+    }
     if (((setup && !plug) || recover) && data.get("password") !== data.get("confirm")) {
       setError("Passwords do not match.")
       return
@@ -417,7 +427,7 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
         challenge: data.get("challenge") || undefined,
         username: data.get("username"),
         password: data.get("password"),
-        setup_code: setup && !plug ? data.get("code") : undefined,
+        setup_code: setup ? (plug ? "admin/admin" : data.get("code")) : undefined,
       })
       client.setQueryData(["bootstrap"], await request<Boot>("bootstrap"))
       toast.success(setup ? "Admin account created" : "Signed in")
@@ -445,14 +455,14 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
           <div className="min-w-0">
             <h1 className="text-sm font-semibold tracking-tight text-foreground leading-tight">
               {setup
-                ? "Create admin"
+                ? factory ? "Factory sign-in" : "Create admin"
                 : recover
                   ? "Reset password"
                   : "VerizonX Admin"}
             </h1>
             <p className="text-xs text-muted-foreground leading-tight mt-0.5">
               {setup
-                ? plug ? "Private LAN only · First 10 minutes after boot" : "Initial setup"
+                ? plug ? factory ? "First use · admin / admin" : "Choose your permanent password" : "Initial setup"
                 : recover
                   ? "Use recovery key"
                   : "Sign in to continue"}
@@ -462,7 +472,7 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
 
         <CardContent className="p-6">
           <form
-            key={String(recover)}
+            key={String(recover)+String(factory)}
             onSubmit={submit}
             className="grid gap-4"
           >
@@ -520,7 +530,7 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="vx-pass" className="text-xs">
-                  {setup || recover ? "New password" : "Password"}
+                  {factory ? "Password" : setup || recover ? "New password" : "Password"}
                 </Label>
                 {!setup && !recover && (
                   <button
@@ -546,9 +556,9 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
                   }
                   name="password"
                   required
-                  minLength={15}
+                  minLength={factory ? 5 : 15}
                   placeholder={
-                    setup || recover ? "Min 15 characters" : "•••••••••••••••"
+                    factory ? "admin" : setup || recover ? "Min 15 characters" : "•••••••••••••••"
                   }
                   className="pr-9"
                 />
