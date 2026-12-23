@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-<title>VerizonX</title>
-<defs><linearGradient id="ink" x2=".8" y2="1"><stop stop-color="#9300ff"/><stop offset="1" stop-color="#320099"/></linearGradient></defs>
-<rect width="100" height="100" rx="20" fill="url(#ink)"/>
-<path d="M20 34Q50 6 80 34M35 44Q50 31 65 44" stroke="white" stroke-width="8.6" stroke-linecap="round" fill="none"/>
-<path d="M17 44H25Q26 44 27 45L50 74 73 45Q74 44 75 44H83Q87 44 85 48L53 85Q50 89 47 85L15 48Q13 44 17 44" fill="white"/>
-<path fill="#ffcd00" d="M50 48l7 7-7 7-7-7z"/>
-</svg>

@@ -1,9 +1,0 @@
-{
-  "enabled": "enabled",
-  "qdisc": "cake",
-  "download": "30",
-  "upload": "30",
-  "linklayer": "ethernet",
-  "overhead": "44",
-  "script": "piece_of_cake.qos"
-}
