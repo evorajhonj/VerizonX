@@ -101,6 +101,18 @@ fn label(s: &str) -> Result<&str> {
     }
     Ok(v)
 }
+pub fn main_only(db: &mut Connection, now: i64) -> Result<()> {
+    let tx = db.transaction()?;
+    tx.execute("UPDATE stations SET enabled=(id=1) WHERE enabled<>(id=1)", [])?;
+    tx.execute("UPDATE leases SET closed=?1,outcome='saved' WHERE station<>1 AND closed IS NULL", [now])?;
+    // Move only unspent deposits. Receipts, completed sales and balances stay intact.
+    tx.execute("UPDATE batches SET station=1 WHERE station<>1 AND spent_on IS NULL
+        AND event NOT IN (SELECT event FROM deposit_voids)", [])?;
+    tx.execute("UPDATE customers SET station=1, revision=revision+1 WHERE station<>1", [])?;
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn selected(db: &Connection, id: &str) -> Result<i64> {
     Ok(
         db.query_row("SELECT station FROM customers WHERE id=?1", [id], |r| {
@@ -120,8 +132,8 @@ pub fn list(db: &Connection, admin: bool) -> Result<Value> {
     )
 }
 pub fn inventory(db: &Connection, admin: bool, now: i64) -> Result<Value> {
-    let mut q=db.prepare("SELECT s.id,s.name,s.enabled,l.id,s.share,s.multiplier,s.reader_hash IS NOT NULL,s.heartbeat FROM stations s LEFT JOIN leases l ON l.station=s.id AND l.closed IS NULL WHERE (s.enabled OR ?1) AND s.id NOT IN (SELECT station FROM retired_stations) ORDER BY s.id")?;
-    let rows=q.query_map([admin],|r|{
+    let mut q=db.prepare("SELECT s.id,s.name,s.enabled,l.id,s.share,s.multiplier,s.reader_hash IS NOT NULL,s.heartbeat FROM stations s LEFT JOIN leases l ON l.station=s.id AND l.closed IS NULL WHERE (s.enabled OR ?1) AND (s.id=1 OR NOT ?2) AND s.id NOT IN (SELECT station FROM retired_stations) ORDER BY s.id")?;
+    let rows=q.query_map([admin,crate::setup::on_appliance()],|r|{
  let station:i64=r.get(0)?;
  let lease:Option<String>=r.get(3)?;
  let mut row=json!({"id":station,"name":r.get::<_,String>(1)?,"busy":lease.is_some()});
@@ -474,6 +486,24 @@ fn collection_is_not_a_sale_or_a_wallet_debit() {
             .get("register")
             .is_none()
     );
+}
+
+#[test]
+fn main_vendo_upgrade_preserves_deposits_and_time_across_reboots() {
+    let mut db = Connection::open_in_memory().unwrap();
+    ledger::initialize(&mut db, 0).unwrap();
+    db.execute_batch("INSERT INTO stations(id,name) VALUES(2,'Remote');
+        INSERT INTO customers(id,checkpoint,station,remaining) VALUES('a',0,2,90000);
+        INSERT INTO leases(id,station,customer,started,deadline) VALUES('l',2,'a',1,30000);
+        INSERT INTO batches(event,lease,customer,station,pulses,cents,seconds,created,source)
+            VALUES('b','l','a',2,5,500,3600,1,'simulator')").unwrap();
+    for n in [10, 20] {
+        main_only(&mut db, n).unwrap();
+        assert_eq!(selected(&db, "a").unwrap(), 1);
+        assert!(db.query_row("SELECT remaining=90000 AND revision=1 FROM customers WHERE id='a'", [], |r| r.get::<_,bool>(0)).unwrap());
+        assert!(db.query_row("SELECT sum(cents)=500 AND sum(seconds)=3600 FROM batches WHERE station=1 AND spent_on IS NULL", [], |r| r.get::<_,bool>(0)).unwrap());
+        assert!(db.query_row("SELECT count(*)=1 AND min(id)=1 FROM stations WHERE enabled", [], |r| r.get::<_,bool>(0)).unwrap());
+    }
 }
 
 #[test]

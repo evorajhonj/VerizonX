@@ -147,6 +147,9 @@ impl App {
         let epoch = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as i64;
         let mut db = Connection::open(dir.join("lab-v2.sqlite3"))?;
         ledger::initialize(&mut db, epoch).map_err(|_| "Cannot initialize v2 lab database")?;
+        if setup::on_appliance() {
+            stations::main_only(&mut db, epoch).map_err(|_| "Main reader initialization failed")?;
+        }
         slot_policy::load(&db, &dir).map_err(|_| "Invalid coin policy")?;
         let proof = dir.join("enrollment.txt");
         if !setup::on_appliance() && !auth::ready(&db).map_err(|_| "Missing setup state")? {
@@ -518,6 +521,9 @@ async fn customer_command(
             )? {
                 return Err(Error::Unauthorized);
             }
+            if matches!(&cmd.action, ledger::Action::Select { .. }) {
+                return Err(Error::Invalid);
+            }
             match &cmd.action {
                 ledger::Action::Reserve => {
                     let reader = monitor.lock().map_err(|_| Error::Internal)?;
@@ -571,7 +577,6 @@ fn router(a: App) -> Router {
     let routes = Router::new();
     #[cfg(all(feature = "vm-router", target_os = "linux"))]
     let routes = routes
-        .route("/api/v2/reader-package", post(native_reader::upload))
         .route("/api/v2/github-update", post(update::github::stage));
     routes
         .route(
@@ -601,7 +606,6 @@ fn router(a: App) -> Router {
             post(controls::change).layer(DefaultBodyLimit::max(40960)),
         )
         .route("/api/v2/setup", get(setup::get_info).post(setup::save))
-        .route("/api/v2/stations", post(stations::manage))
         .route("/api/v2/directory", post(network::directory))
         .route("/api/v2/gift", post(shop::gift))
         .route("/api/v2/shop", post(shop::edit))
@@ -618,7 +622,6 @@ fn router(a: App) -> Router {
         .route("/api/v2/traffic", get(insights::history))
         .route("/api/v2/insights", post(insights::query))
         .route("/api/v2/business", post(business::manage))
-        .route("/api/v2/reader", post(business::reader))
         .route("/api/v2/mcp", post(business::mcp))
         .route("/api/v2/summary", get(business::summary))
         .route("/api/v2/fleet/join", post(business::join))

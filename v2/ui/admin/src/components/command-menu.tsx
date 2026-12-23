@@ -151,23 +151,6 @@ export function CommandMenu({
         })
       : []
 
-    const stationEntries: CommandEntry[] = stations.map((s) => ({
-      id: "station-" + s.id,
-      group: "Stations",
-      label: `#${s.id} ${s.name}`,
-      hint: !s.enabled
-        ? "Disabled"
-        : s.offline
-          ? "Offline"
-          : s.busy
-            ? "Reserved"
-            : "Ready",
-      icon: Server,
-      run: () => {
-        onSelectTab("Stations")
-        onOpenChange(false)
-      },
-    }))
 
     const actionEntries: CommandEntry[] = [
       {
@@ -259,7 +242,6 @@ export function CommandMenu({
     const all = [
       ...navEntries,
       ...clientEntries,
-      ...stationEntries,
       ...actionEntries,
     ]
     if (!q) return all
@@ -299,7 +281,6 @@ export function CommandMenu({
     const order: CommandEntry["group"][] = [
       "Pages",
       "Clients",
-      "Stations",
       "Actions",
     ]
     let offset = 0
@@ -321,7 +302,7 @@ export function CommandMenu({
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
         <DialogDescription className="sr-only">
-          Search pages, clients, stations, or actions
+          Search pages, clients, or actions
         </DialogDescription>
         <div className="flex items-center border-b border-border px-3">
           <Search className="text-muted-foreground mr-2 size-4 shrink-0" />
@@ -346,7 +327,7 @@ export function CommandMenu({
                 entries[cursor].run()
               }
             }}
-            placeholder="Jump to page, #client, IP, station, or action…"
+            placeholder="Jump to page, #client, IP, or action…"
             className="placeholder:text-muted-foreground h-11 w-full bg-transparent text-sm outline-none"
           />
           <kbd className="bg-muted text-muted-foreground hidden rounded border border-border px-1.5 py-0.5 font-mono text-[10px] sm:inline-block">

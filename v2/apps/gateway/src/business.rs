@@ -323,6 +323,10 @@ impl Permissions {
     }
 }
 pub fn apply(db: &mut Connection, n: i64, op: Manage) -> Result<Value> {
+    if crate::setup::on_appliance() && matches!(&op,
+        Manage::Terms { .. } | Manage::Discover { .. } | Manage::Bind { .. } | Manage::Pair { .. }) {
+        return Err(Error::Invalid);
+    }
     let tx = db.transaction()?;
     let mut result = json!({"ok":true});
     let message = match op {

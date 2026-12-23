@@ -83,12 +83,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Hardware",
     items: [
       {
-        id: "Stations",
-        label: "Stations",
-        description: "Coin boxes",
-        icon: Server,
-      },
-      {
         id: "Reader",
         label: "Reader",
         description: "Serial & sim",

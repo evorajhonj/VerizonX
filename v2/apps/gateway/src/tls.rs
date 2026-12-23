@@ -75,7 +75,6 @@ pub async fn start(app: App) -> io::Result<()> {
     );
     let tls = config(&home)?;
     let listener = tokio::net::TcpListener::bind("10.15.0.1:8788").await?;
-    let stations = tokio::net::TcpListener::bind("10.15.0.1:8790").await?;
     if vm_disk::appliance() {
         let ip=net_lab::portal_ip();
         let shared=tokio::net::TcpListener::bind(format!("{ip}:8443")).await?;
@@ -84,8 +83,6 @@ pub async fn start(app: App) -> io::Result<()> {
             .layer(axum::Extension(PortalAdmin(ip)));
         serve(shared,tls.clone(),routes,true);
     }
-    let endpoints = reader_routes(app.clone());
-    serve(stations, tls.clone(), endpoints, false);
     serve(
         listener,
         tls,

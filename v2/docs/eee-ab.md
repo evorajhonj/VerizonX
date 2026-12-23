@@ -1,5 +1,19 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 66: single main vendo
+
+Use the signed build 66 .vxb via System > Updates on build 64 or later.
+Back up first, stage, and restart. For fresh installations use the main66
+disk image on a spare drive. The image erases the target.
+
+No station picker, extra coin boxes, remote reader pairing, or reader OTA.
+The appliance stops listening on port 8790. It uses the main USB reader.
+On startup it disables additional stations, moves customers and unspent
+non-void deposits to the main reader, and retains historical sales.
+Separate station balances are no longer available. Do not install this
+single-vendo image on a live multi-vendo site. Older schema and development
+fixtures are retained for compatibility.
+
 ## Build 65: Insert Coin recovery
 
 On build 64 use System > Updates > Offline firmware upload with the signed

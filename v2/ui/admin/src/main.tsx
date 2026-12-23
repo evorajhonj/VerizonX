@@ -31,7 +31,6 @@ import {
   Monitor,
   Moon,
   Network as NetworkIcon,
-  Plus,
   Radio,
   Rocket,
   Search,
@@ -124,7 +123,7 @@ import { NetworkPanel, type NetworkState } from "./NetworkPanel"
 import { Operations, Sales, type Shop } from "./Operations"
 import { Desk, type Run } from "./Desk"
 import { ControlPanel, type Metrics, type Policy } from "./ControlPanel"
-import { Stations, type Station } from "./Stations"
+import { type Station } from "./Stations"
 import { Setup, type Inventory } from "./Setup"
 import "./index.css"
 
@@ -140,7 +139,6 @@ import {
 } from "./Insights"
 import {
   NetworkTools,
-  ReaderTools,
   type Equipment,
   type Fabric,
   type Result as ProbeResult,
@@ -744,34 +742,6 @@ function AppSidebar({
             side={isMobile ? "bottom" : "right"}
             sideOffset={6}
           >
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
-              Stations
-            </DropdownMenuLabel>
-            {(snapshot?.stations ?? []).map((s) => (
-              <DropdownMenuItem
-                key={s.id}
-                onClick={() => pick(s.id === 1 ? "Overview" : "Stations")}
-              >
-                <div className="flex size-6 items-center justify-center rounded-sm border bg-background">
-                  <Server className="size-3.5" />
-                </div>
-                <span className="flex-1 truncate">
-                  #{s.id} {s.name}
-                </span>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                  {!s.enabled ? "Off" : s.busy ? "Busy" : "Ready"}
-                </Badge>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => pick("Stations")}>
-              <div className="flex size-6 items-center justify-center rounded-md border bg-background">
-                <Plus className="size-3.5" />
-              </div>
-              <span className="text-muted-foreground font-medium">
-                Manage stations
-              </span>
-            </DropdownMenuItem>
             <DropdownMenuItem onClick={onOpenSetup}>
               <div className="flex size-6 items-center justify-center rounded-md border bg-background">
                 <Wrench className="size-3.5" />
@@ -797,16 +767,6 @@ function AppSidebar({
                   badge = (
                     <SidebarMenuBadge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                       Live
-                    </SidebarMenuBadge>
-                  )
-                } else if (
-                  item.id === "Stations" &&
-                  snapshot &&
-                  snapshot.stations.length > 0
-                ) {
-                  badge = (
-                    <SidebarMenuBadge className="bg-sidebar-accent text-muted-foreground">
-                      {snapshot.stations.length}
                     </SidebarMenuBadge>
                   )
                 } else if (item.id === "Network" && snapshot?.network.held) {
@@ -1404,15 +1364,15 @@ function Dashboard() {
                       },
                       {
                         id: "stations",
-                        label: "Stations",
+                        label: "Coin slot",
                         icon: Server,
                         value: status.isError
                           ? "—"
-                          : (d?.stations.length ?? "—"),
-                        delta: `${readyStations} ready · ${busyStations} busy`,
+                          : (d?.bench.online ? (busyStations ? "Busy" : "Ready") : "Offline"),
+                        delta: readerLabel,
                         deltaTone: readyStations > 0 ? "positive" : "neutral",
                         visual: <MiniBars values={stationSalesBars} />,
-                        onClick: () => setTab("Stations"),
+                        onClick: () => setTab("Reader"),
                       },
                       {
                         id: "host",
@@ -2034,55 +1994,6 @@ function Dashboard() {
           )}
 
           {/* STATIONS */}
-          {tab === "Stations" &&
-            (d && !status.isError ? (
-              <Tabs defaultValue="overview" className="space-y-4">
-                <TabsList className="max-w-full justify-start overflow-x-auto scrollbar-none max-sm:[&>button]:text-xs max-sm:[&>button]:px-1.5">
-                  <TabsTrigger value="overview">
-                    Boxes ({d.stations.length})
-                  </TabsTrigger>
-                  {d.shop.business && d.stations.length > 1 && (
-                    <TabsTrigger value="pairing">Pairing</TabsTrigger>
-                  )}
-                  {d.equipment && (
-                    <TabsTrigger value="hardware">Hardware</TabsTrigger>
-                  )}
-                </TabsList>
-                <TabsContent value="overview">
-                  <Stations
-                    locked={d.station_lock}
-                    rows={d.stations}
-                    held={d.network.held}
-                    write={save}
-                  />
-                </TabsContent>
-                {d.shop.business && d.stations.length > 1 && (
-                  <TabsContent value="pairing">
-                    <Desk
-                      clients={d.network.clients}
-                      key="desk-Stations"
-                      biz={d.shop.business}
-                      stations={d.stations}
-                      area="Stations"
-                      run={runBusiness}
-                    />
-                  </TabsContent>
-                )}
-                {d.equipment && (
-                  <TabsContent value="hardware">
-                    <ReaderTools
-                      rows={d.equipment}
-                      stations={d.stations}
-                      save={(body) => save("controls", body)}
-                    />
-                  </TabsContent>
-                )}
-              </Tabs>
-            ) : (
-              <Card className="p-6">
-                <Skeleton className="h-32 w-full" />
-              </Card>
-            ))}
 
           {/* FLEET */}
           {tab === "Fleet" &&
@@ -2530,7 +2441,6 @@ function Dashboard() {
         onSelectTab={setTab}
         onInspectDevice={inspectDevice}
         clients={d?.network.clients}
-        stations={d?.stations}
         onOpenSetup={launchSetup}
         onToggleTheme={toggleTheme}
         onToggleShell={() =>

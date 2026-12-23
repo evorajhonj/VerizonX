@@ -11,6 +11,7 @@ try{
  if(http){
    const portal=await page.goto("http://10.0.0.1/");
    assert.equal(portal.status(),200);
+   assert.equal(await page.locator("#station").count(),0);
    assert.equal(page.url(),"http://10.0.0.1/");
  }
  await page.goto(http?"http://10.0.0.1/admin":"https://10.15.0.1:8788/admin/",{waitUntil:"domcontentloaded"});
@@ -30,11 +31,13 @@ try{
    await page.getByText("Updates",{exact:true}).last().click();
    await page.getByRole("button",{name:"Check and stage update"}).waitFor();
    console.log("Dashboard and GitHub update control visible");
+   assert.equal(await page.getByText("Stations",{exact:true}).count(),0);
+   assert.equal(await page.evaluate(async()=> (await fetch("/api/v2/stations",{method:"POST",headers:{"x-vx2":"local"}})).status),404);
    if(process.env.VX_WAN_TEST==="1"){
      const rejected=await page.evaluate(async()=> (await fetch("/api/v2/github-update",{method:"POST",headers:{"x-vx2":"local","x-confirm":"OFFLINE"},body:new Uint8Array(5000)})).status);
      assert.equal(rejected,400);
      const response=page.waitForResponse(r=>r.url().endsWith("/api/v2/github-update"),{timeout:150000});
-     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/portal65/VerizonX-v2-eee-i686.vxb"));
+     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/main66/VerizonX-v2-eee-i686.vxb"));
      await page.getByRole("button",{name:"Continue",exact:true}).click();
      const res=await response;
      assert.equal(res.status(),200);

@@ -191,7 +191,7 @@ function ticketText(text: string, p: Pass, heading: string) {
     price: p.pesos ? "₱" + p.pesos : "WiFi pass",
     id: String(p.id),
     points: String(p.points),
-    station: p.station ? "Station #" + p.station : "Any station",
+    station: p.station ? "Station #" + p.station : "Main vendo",
   }
   return text.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "")
 }
@@ -657,7 +657,7 @@ export function Desk({
               <p className="text-muted-foreground">
                 {c.mb ? c.mb + " MB · " : ""}
                 {c.points} pts ·{" "}
-                {c.station ? "Station #" + c.station : "Any station"}
+                {c.station ? "Station #" + c.station : "Main vendo"}
               </p>
               {(c.users ?? 1) > 1 && (
                 <p className="text-muted-foreground">
@@ -702,7 +702,7 @@ export function Desk({
     )
     const selectedStationName =
       stationFilter === "0"
-        ? "Any station"
+        ? "Main vendo"
         : stations.find((s) => String(s.id) === stationFilter)?.name ??
           `Station #${stationFilter}`
 
@@ -892,29 +892,6 @@ export function Desk({
                         value={vPrefix}
                         onChange={(e) => setVPrefix(e.target.value)}
                       />
-                    </div>
-                    <div className="space-y-1.5 min-w-0">
-                      <Label className="text-xs text-muted-foreground">
-                        Station
-                      </Label>
-                      <Select
-                        value={stationFilter}
-                        onValueChange={setStationFilter}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="0">Any station</SelectItem>
-                          {stations
-                            .filter((s) => s.enabled)
-                            .map((s) => (
-                              <SelectItem key={s.id} value={String(s.id)}>
-                                {s.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
                     </div>
                   </div>
 

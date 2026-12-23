@@ -176,7 +176,7 @@ dl{margin-top:9px;gap:8px}dd{font:12px monospace}
 footer,#footerLink{color:#eeeaff;font-size:12px;margin-top:18px;padding:0}
 .dark{--card:#211e42;--ink:white;--muted:#dbd8ef;--field:#2c2951;--line:#433f61}
 .dark .info svg,.dark td:first-child,.dark #notice{color:#b9aaff}
-.dark dialog,.dark #slides,.dark #station,.dark #cancel{color:#181b36}
+.dark dialog,.dark #slides,.dark #cancel{color:#181b36}
 @media(max-width:650px){
 .scenery::after{background:linear-gradient(transparent 28px,#16143c 53px,#171438)}
 .palms{width:27vw;left:-5%}.east{width:24vw;left:auto;right:-5%}.sun{width:59px}
@@ -207,7 +207,7 @@ footer,#footerLink{color:#eeeaff;font-size:12px;margin-top:18px;padding:0}
 <p id="announcement" hidden style="overflow-wrap:anywhere"></p><div id="slides" hidden style="padding:12px;margin:8px 0;border-radius:12px;background:white;overflow-wrap:anywhere"></div><div class="layout">
 <section class="panel session" aria-labelledby="heading">
 <div class="actions">
-<p id="meta" hidden></p><select id="station" aria-label="Coin station" hidden style="width:100%;min-width:0;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:12px;background:white"></select>
+<p id="meta" hidden></p>
 <button disabled class="primary" id="buy"><svg aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg><span>Add time</span></button>
 <button hidden class="secondary" id="toggle"><svg aria-hidden="true"><use href="#pause"/></svg><span>Pause time</span></button>
 <form hidden id="redeem"><svg aria-hidden="true"><use href="#ticket"/></svg><input id="code" aria-label="Enter voucher code" placeholder="Enter voucher code" autocomplete="off" autocapitalize="characters" maxlength="32" required><button class="primary" id="apply">Redeem</button>
@@ -339,8 +339,7 @@ function draw(){
   $('receipt').parentElement.hidden=!data?.receipt
   $('meta').hidden=!data?.held&&!data?.credit_cents
   $('apply').disabled=$('apply').disabled=busy||down||data?.held||!!lease
-  $('mode').textContent=(data?.stations.find(s=>s.id===data.station)?.name||'Main vendo')+(data?.serial?' · Serial':data?.stations.find(s=>s.id===data.station)?.remote?' · Remote':' · Simulator')
-  $('station').disabled=busy||down||data?.held||!!lease||!!(data?.station_lock&&left)
+  $('mode').textContent='Main vendo'
   $('buy').disabled=!!lease||data?.offline||busy||down||data.held||data.busy||cooldown>0
   $('buy').querySelector('span').textContent=expired?tr('Checking slot…','Sinusuri ang hulugan…'):data?.offline?tr('Reader offline','Walang koneksyon ang hulugan'):data?.busy?tr('Coin slot busy','May naghuhulog pa'):cooldown>0?tr('Try again in ','Subukan muli sa ')+cooldown+'s':data?.credit_cents?tr('Continue payment','Ituloy ang bayad'):left?tr('Add time','Dagdag oras'):tr('Insert Coin','Maghulog ng barya')
   $('toggle').hidden=!!left&&!data.paused&&!data.can_pause
@@ -352,7 +351,7 @@ function draw(){
   if(p){
     const limited=!!(data.quota||data.expires)
     const locked=busy||down||limited||!!lease||data.held
-    $('points').textContent=p.balance+tr(' points · Station ',' puntos · Istasyon ')+data.station
+    $('points').textContent=p.balance+tr(' points',' puntos')
     $('reward').textContent=tr('Redeem ','Ipalit ang ')+p.cost+' pts · '+p.minutes+' min'
     $('reward').disabled=locked||p.balance<p.cost
     $('limited').hidden=!limited
@@ -439,7 +438,6 @@ async function refresh(){
       }
       $('code').placeholder=tr('Enter voucher code','Code ng voucher')
       $('code').setAttribute('aria-label',$('code').placeholder)
-      $('station').setAttribute('aria-label',tr('Coin station','Hulugan ng barya'))
     }
     if(!data.media_id||data.media_id!==mediaId){
       mediaId=data.media_id||''
@@ -451,13 +449,6 @@ async function refresh(){
     document.querySelector('.info').style.order=layout?.first==='info'?'-1':''
     document.querySelectorAll('.layout>.panel').forEach(panel=>panel.style.borderRadius=layout?layout.radius+'px':'')
     if(last?.automatic&&last.credit_cents>0&&last.station===data.station&&!data.lease&&!data.credit_cents&&data.remaining_ms>last.remaining_ms)afterPayment=true
-    const options=JSON.stringify(data.stations)
-    if($('station').dataset.state!==options){
-      $('station').replaceChildren(...data.stations.map(s=>{const option=new Option(s.name+(s.offline?' · Offline':s.busy?' · Busy':''),s.id);option.disabled=!!(s.busy||s.offline);return option}))
-      $('station').dataset.state=options
-    }
-    $('station').hidden=data.stations.length<2
-    $('station').value=data.station
     document.documentElement.lang=data.locale?.language||'en'
     document.title=data.brand+(data.locale?.hostname?' · '+data.locale.hostname:'')
     $('rates').lastChild.textContent=tr('WiFi rates','Presyo ng WiFi')
@@ -525,7 +516,6 @@ async function change(action){
   busy=true;clearTimeout(poll);draw()
   const body={request:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),action}
   if(action==='reward'||action==='spin')body.version=data.rewards.version
-  if(action==='select')body.station=Number($('station').value)
   if(action==='redeem')body.code=$('code').value.trim()
   if(action==='finish'||action==='cancel')body.lease=data.lease.id
   if(action==='pause'||action==='resume')body.revision=data.revision
@@ -544,7 +534,6 @@ async function change(action){
   finally{busy=false;refresh()}
 }
 $('redeem').onsubmit=e=>{e.preventDefault();change('redeem')}
-$('station').onchange=()=>change('select')
 $('buy').onclick=()=>{
   heardCredit=data?.credit_cents||0;lastTick=0
 
