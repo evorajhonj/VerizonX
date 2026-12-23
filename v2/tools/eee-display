@@ -93,27 +93,8 @@ while :; do
         admin_url=
         [ -z "$url" ] || admin_url="http://${url#http://}admin/"
         printf 'Admin       %s  %s\nPortal      %s  %s\n' "$admin" "$admin_url" "$portal" "$url"
-        printf 'Private LAN only: enter phone IP + Enter for 10 min, OFF to close\n'
-        if [ -s /tmp/vx-private-admin ]; then
-            read -r mac client until </tmp/vx-private-admin
-            read -r seconds rest </proc/uptime
-            if [ "${seconds%%.*}" -lt "$until" ]; then printf 'Private admin: %s\n' "$client"; fi
-        fi
         printf '\nRecent events\n'
         tail -n 6 "$log"
     } >/dev/tty1
-    if read -r -t 3 client </dev/tty1; then
-        case "$client" in
-            OFF) : >/tmp/vx-private-admin ;;
-            *[!0-9.]*|'') ;;
-            *)
-                mac=$(awk -v ip="$client" '$3==ip { print $2; exit }' /tmp/vx-dhcp.leases)
-                if [ -n "$mac" ]; then
-                    read -r seconds rest </proc/uptime
-                    printf '%s %s %s\n' "$mac" "$client" "$(( ${seconds%%.*} + 600 ))" >/tmp/vx-private-admin
-                    chown 0:20 /tmp/vx-private-admin
-                    chmod 640 /tmp/vx-private-admin
-                fi ;;
-        esac
-    else sleep 1; fi
+    sleep 3
 done

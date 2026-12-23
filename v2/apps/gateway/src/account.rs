@@ -18,7 +18,6 @@ pub async fn recover(State(a): State<App>, Json(input): Json<Reset>) -> Result<J
 fn reset(db: &mut Connection, n: i64, input: Reset) -> Result<()> {
     auth::check_window(db, n)?;
     if input.password.len() > 256
-        || input.password.chars().count() < 15
         || input.password.trim().is_empty()
     {
         return Err(Error::Invalid);
@@ -224,7 +223,6 @@ fn change(db: &mut Connection, id: &str, n: i64, c: Change) -> Result<Value> {
                     .bytes()
                     .all(|v| v.is_ascii_alphanumeric() || b"._-".contains(&v))
                 || password.len() > 256
-                || password.chars().count() < 15
                 || password.trim().is_empty()
             {
                 return Err(Error::Invalid);

@@ -1,5 +1,9 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 69: no minimum owner password length
+
+Blank passwords are rejected. The factory login remains first-use only.
+
 ## Build 68: local maintenance (untested)
 
 On a private, isolated network only, open http://10.0.0.1/admin/ and
@@ -10,7 +14,7 @@ WiFi. Sign out, type OFF and press Enter before reconnecting customers.
 This option does not isolate the network for you.
 
 On a blank unit admin / admin is only the factory setup step. Set a
-permanent password (15+ characters) to create the owner. Existing owners
+non-blank permanent password to create the owner. Existing owners
 must use their existing credentials. Private mode is not password recovery.
 HTTPS remains available for existing owners; no certificate is offered
 for download on the HTTP entry page. The following build notes are historical.

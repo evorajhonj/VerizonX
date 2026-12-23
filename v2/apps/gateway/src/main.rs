@@ -274,18 +274,13 @@ async fn protect(mut req: Request, next: Next) -> Response {
         let Some(peer) = req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|p| p.0) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        let permitted = setup::on_appliance() && fs::read_to_string("/tmp/vx-private-admin")
-            .ok().is_some_and(|line| {
-                let mut parts = line.split_whitespace();
-                let ip = peer.ip().to_string();
-                let mac = parts.next().unwrap_or("");
-                if parts.next() != Some(ip.as_str()) { return false; }
-                let until = parts.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
-                let uptime = fs::read_to_string("/proc/uptime").unwrap_or_default();
-                let now = uptime.split('.').next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(u64::MAX);
-                now < until && fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default().lines()
-                    .any(|l| l.split_whitespace().skip(1).take(2).eq([mac,ip.as_str()]))
-            });
+        let permitted = setup::on_appliance() && {
+            // Plain HTTP is available only on the isolated single-client LAN.
+            let leases = fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default();
+            let ip = peer.ip().to_string();
+            let mut clients = leases.lines().filter_map(|l| l.split_whitespace().nth(2));
+            clients.next() == Some(ip.as_str()) && clients.next().is_none()
+        };
         if !permitted {
             return if req.method()==Method::GET && matches!(req.uri().path(), "/admin"|"/admin/") {
                 Html(include_str!("../../../ui/customer/mobile-admin.html").replace("{{IP}}",&peer.ip().to_string())).into_response()
@@ -316,7 +311,8 @@ async fn protect(mut req: Request, next: Next) -> Response {
         return StatusCode::FORBIDDEN.into_response();
     }
     let mut res = next.run(req).await;
-    if secure && !private
+    if false
+        && secure && !private
         && let Some(cookie) = res.headers_mut().get_mut(header::SET_COOKIE)
         && let Ok(s) = cookie.to_str()
     {
@@ -349,19 +345,20 @@ async fn login(
     State(a): State<App>,
     h: HeaderMap,
     management: Option<axum::Extension<Management>>,
-    peer: Option<axum::Extension<std::net::SocketAddr>>,
-    shared: Option<axum::Extension<PortalAdmin>>,
     private: Option<axum::Extension<PrivateLan>>,
     Json(mut c): Json<auth::Credentials>,
 ) -> Result<Response> {
+    if setup::on_appliance() && private.is_none() && c.username.trim() == "admin" && c.password == "admin" {
+        return Err(Error::Unauthorized);
+    }
     c.device = account::device(&h);
     let token = a
         .run(move |s, n| {
             let token = if setup::on_appliance() && !auth::ready(&s.db)? {
-                if management.is_none() || peer.is_none() || (shared.is_some() && private.is_none())
-                    || c.setup_code.take().as_deref() != Some("admin/admin") {
+                if private.is_none() || c.username != "admin" || c.password != "admin" {
                     return Err(Error::Unauthorized);
                 }
+                c.setup_code = None;
                 auth::login_inner(&mut s.db, &s.proof, c, n, true)?
             } else {
                 auth::login(&mut s.db, &s.proof, c, n)?

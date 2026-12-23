@@ -88,8 +88,7 @@ pub(crate) fn login_inner(db: &mut Connection, proof: &Path, c: Credentials, now
     let mut consume = None;
     let ok = match (owner, c.setup_code) {
         (None, code) if private_setup || code.is_some() => {
-            if c.password.chars().count() < 15
-                || c.password.trim().is_empty()
+            if c.password.trim().is_empty()
                 || !username
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))

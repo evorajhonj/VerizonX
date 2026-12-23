@@ -385,7 +385,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
 }
 
 function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
-  const [factory, setFactory] = useState(Boolean(setup && plug))
+  const factory = Boolean(setup && plug)
   const [recover, mode] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [showCode, setShowCode] = useState(false)
@@ -400,9 +400,6 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
         setError("First use: enter admin / admin.")
         return
       }
-      setError("")
-      setFactory(false)
-      return
     }
     if (((setup && !plug) || recover) && data.get("password") !== data.get("confirm")) {
       setError("Passwords do not match.")
@@ -430,7 +427,7 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
         setup_code: setup ? (plug ? "admin/admin" : data.get("code")) : undefined,
       })
       client.setQueryData(["bootstrap"], await request<Boot>("bootstrap"))
-      toast.success(setup ? "Admin account created" : "Signed in")
+      toast.success(setup && !factory ? "Admin account created" : "Signed in")
     } catch (err) {
       setError((err as Error).message)
       setBusy(false)
@@ -556,9 +553,8 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
                   }
                   name="password"
                   required
-                  minLength={factory ? 5 : 15}
                   placeholder={
-                    factory ? "admin" : setup || recover ? "Min 15 characters" : "•••••••••••••••"
+                    factory ? "admin" : setup || recover ? "Enter your password" : "•••••••••••••••"
                   }
                   className="pr-9"
                 />
@@ -622,7 +618,7 @@ function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
               {busy
                 ? "Signing in"
                 : setup
-                  ? "Create account"
+                  ? factory ? "Sign in" : "Create account"
                   : recover
                     ? "Reset password"
                     : "Sign in"}

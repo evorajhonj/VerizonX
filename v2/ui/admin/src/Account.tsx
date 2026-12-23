@@ -243,7 +243,6 @@ export function Account({
                   required
                   type="password"
                   autoComplete="new-password"
-                  minLength={15}
                   name="password"
                 />
               </div>
@@ -255,7 +254,6 @@ export function Account({
                   required
                   type="password"
                   autoComplete="new-password"
-                  minLength={15}
                   name="repeat"
                 />
               </div>
