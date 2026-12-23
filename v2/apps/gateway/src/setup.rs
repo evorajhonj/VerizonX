@@ -164,8 +164,15 @@ fn matches_ports(ports: &[Port], r: &Roles) -> bool {
             .into_iter()
             .all(|mac| valid(mac) && ports.iter().filter(|x| &x.mac == mac).count() == 1)
 }
+fn on_appliance() -> bool {
+    #[cfg(feature = "appliance")]
+    { crate::vm_disk::appliance() }
+    #[cfg(not(feature = "appliance"))]
+    { false }
+}
 fn inventory() -> Vec<Port> {
     if std::env::var("VX_SETUP_DEMO").as_deref() == Ok("1")
+        && !on_appliance()
         && std::env::var("VX_VM").as_deref() != Ok("1")
     {
         return [
@@ -251,7 +258,7 @@ pub async fn get_info(State(a): State<App>, h: HeaderMap) -> Result<Json<Value>>
    .filter(|old|matches_ports(&ports,old)&&roles.as_ref().is_some_and(|r|old.version.checked_add(1)==Some(r.version)&&(r.wan!=old.wan||r.lan!=old.lan)));
  let missing=roles.as_ref().is_some_and(|r|!matches_ports(&ports,r));
  let pending=roles.as_ref().is_some_and(|r|ports.iter().any(|p|(p.name=="vxlan0"&&p.mac!=r.lan)||(p.name=="vxwan0"&&p.mac!=r.wan)));
- let vm=std::env::var("VX_VM").as_deref()==Ok("1");
+ let vm=on_appliance() || std::env::var("VX_VM").as_deref()==Ok("1");
  Ok(Json(json!({"locale":locale(&s.db)?,"previous":previous,"ports":ports,"suggested":suggested(&ports),"saved":roles,"missing":missing,"pending":pending,
  "vm":vm,"demo":!vm&&std::env::var("VX_SETUP_DEMO").as_deref()==Ok("1"),
  "storage":storage(s.proof.parent().ok_or(Error::Internal)?),"readers":readers(DiskPath::new("/sys/class"))})))

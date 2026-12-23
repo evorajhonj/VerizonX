@@ -226,16 +226,6 @@ function signedOut() {
   client.removeQueries({ queryKey: ["hardware"] })
 }
 
-const SETUP_DISMISS_KEY = "vx2_setup_dismissed"
-
-function readSetupDismissed(): boolean {
-  try {
-    return sessionStorage.getItem(SETUP_DISMISS_KEY) === "1"
-  } catch {
-    return false
-  }
-}
-
 async function request<T>(resource: string, body?: unknown): Promise<T> {
   try {
     return await gatewayRequest<T>(resource, body, {
@@ -343,7 +333,7 @@ function ProfileDropdown({
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onOpenSetup}>
             <Wrench />
-            Hardware Setup
+            Network &amp; Hardware
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <a target="_blank" rel="noopener" href="/">
@@ -787,7 +777,7 @@ function AppSidebar({
                 <Wrench className="size-3.5" />
               </div>
               <span className="text-muted-foreground font-medium">
-                Hardware &amp; port setup
+                Network &amp; Hardware
               </span>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -884,7 +874,7 @@ function AppSidebar({
               className="flex h-7.5 w-full items-center justify-center gap-1.5 rounded-md bg-teal-400 text-xs font-semibold text-teal-950 transition-colors hover:bg-teal-300"
             >
               <Wrench className="size-3" />
-              Port Setup
+              Hardware
             </button>
           </div>
         )}
@@ -945,7 +935,7 @@ function AppSidebar({
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={onOpenSetup}>
                 <Wrench />
-                Hardware &amp; port setup
+                Network &amp; Hardware
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a target="_blank" rel="noopener" href="/">
@@ -1004,23 +994,15 @@ function Dashboard() {
     queryFn: () => request<Owner>("account"),
     refetchOnMount: "always",
   })
-  const [wizard, openWizard] = useState<boolean | null>(null)
-  const [setupDismissed, setSetupDismissed] = useState<boolean>(
-    readSetupDismissed
-  )
   const [scan, setScan] = useState(0)
   const [saved, setSaved] = useState(false)
   const hardware = useQuery({
     queryKey: ["hardware"],
+    refetchInterval: 10000,
     queryFn: () => request<Inventory>("setup"),
     refetchOnWindowFocus: false,
   })
   const config = hardware.data
-  const configuring =
-    wizard ??
-    ((!config?.saved || !!config?.missing) &&
-      !(setupDismissed && !config?.vm))
-
   async function rescan() {
     await hardware.refetch({ throwOnError: true })
     setScan((x) => x + 1)
@@ -1103,7 +1085,7 @@ function Dashboard() {
   }, [d])
 
   useKeyboardChords({
-    enabled: !configuring && !cmdOpen,
+    enabled: !cmdOpen,
     onNavigate: setTab,
     onToggleTheme: toggleTheme,
     onExportDiagnostics: d ? downloadDiagnostics : undefined,
@@ -1111,13 +1093,7 @@ function Dashboard() {
   })
 
   function launchSetup() {
-    setSetupDismissed(false)
-    try {
-      sessionStorage.removeItem(SETUP_DISMISS_KEY)
-    } catch {
-      /* ignore */
-    }
-    openWizard(true)
+    setTab("Settings")
     setSaved(false)
     void hardware.refetch()
   }
@@ -1178,83 +1154,6 @@ function Dashboard() {
     )
     void client.invalidateQueries({ queryKey: key })
     return result
-  }
-
-  if (configuring) {
-    return (
-      <div className="min-h-svh bg-muted/35 flex flex-col">
-        <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur-sm">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
-            <BrandMark />
-            <div className="flex items-center gap-2">
-              <ThemeSwitchMenu />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
-              >
-                <LogOut />
-                Sign out
-              </Button>
-            </div>
-          </div>
-        </header>
-        {config ? (
-          <Setup
-            key={scan}
-            data={config}
-            rescan={rescan}
-            close={() => {
-              openWizard(false)
-              if (!config.vm) {
-                setSetupDismissed(true)
-                try {
-                  sessionStorage.setItem(SETUP_DISMISS_KEY, "1")
-                } catch {
-                  /* ignore */
-                }
-              }
-            }}
-            save={async (body, prefs) => {
-              await request("setup", body)
-              try {
-                if (prefs) await request("locale", prefs)
-              } finally {
-                await rescan()
-              }
-              setSaved(true)
-              openWizard(false)
-              toast.success("Hardware setup profile saved")
-            }}
-          />
-        ) : (
-          <main className="max-w-3xl w-full mx-auto p-6 space-y-4">
-            {hardware.isError ? (
-              <Alert variant="destructive">
-                <AlertTriangle />
-                <AlertTitle>Hardware scan failed</AlertTitle>
-                <AlertDescription>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-2"
-                    onClick={() => hardware.refetch()}
-                  >
-                    Retry hardware scan
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <Card className="p-6 space-y-3">
-                <Skeleton className="h-6 w-48" />
-                <Skeleton className="h-24 w-full" />
-              </Card>
-            )}
-          </main>
-        )}
-      </div>
-    )
   }
 
   const readyStations =
@@ -1369,12 +1268,23 @@ function Dashboard() {
               <AlertTitle>{owner.data.left} sign-in codes left</AlertTitle>
             </Alert>
           )}
+          {tab === "Overview" && config?.vm && (config.missing || (!config.saved && !config.suggested) || !config.readers.length) && (
+            <Alert variant="warning">
+              <AlertTriangle />
+              <AlertTitle>Check hardware</AlertTitle>
+              <AlertDescription>
+                {config.missing || (!config.saved && !config.suggested) ? "Check WAN and LAN assignments. " : ""}
+                {!config.readers.length && "No USB coin reader detected. "}
+                <Button size="sm" variant="outline" onClick={launchSetup}>Network &amp; Hardware</Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {saved && (
             <Alert>
               <AlertTitle>
                 {config?.vm
-                  ? "Setup saved · applies on reboot"
-                  : "Setup saved"}
+                  ? "Network settings saved · applies on reboot"
+                  : "Network settings saved"}
               </AlertTitle>
             </Alert>
           )}
@@ -2312,6 +2222,63 @@ function Dashboard() {
           {/* SETTINGS — satnaing/shadcn-admin sticky left-nav settings layout */}
           {tab === "Settings" && d && (
             <>
+        {config ? (
+          <Setup
+            key={scan}
+            data={config}
+            rescan={rescan}
+            save={async (body, prefs) => {
+              await request("setup", body)
+              try {
+                if (prefs) await request("locale", prefs)
+              } finally {
+                await rescan()
+              }
+              setSaved(true)
+              toast.success("Network settings saved")
+            }}
+          />
+        ) : (
+          <main className="max-w-3xl w-full mx-auto p-6 space-y-4">
+            {hardware.isError ? (
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertTitle>Hardware scan failed</AlertTitle>
+                <AlertDescription>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    onClick={() => hardware.refetch()}
+                  >
+                    Retry hardware scan
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Card className="p-6 space-y-3">
+                <Skeleton className="h-6 w-48" />
+                <Skeleton className="h-24 w-full" />
+              </Card>
+            )}
+          </main>
+        )}
+                  {d?.serial_config && !status.isError && (
+                    <SerialPort
+                      key={d.serial_config.version}
+                      adapters={d.serial_adapters}
+                      managed={d.bench.managed}
+                      gate={d.bench.set_enabled}
+                      fault={d.bench.fault}
+                      active={d.bench.active_port}
+                      ports={d.serial_ports || []}
+                      saved={d.serial_config}
+                      send={(policy) =>
+                        save("controls", { action: "serial", policy })
+                      }
+                    />
+                  )}
+
               <Separator />
               <ControlPanel
                 report={(body) => request("insights", body)}

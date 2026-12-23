@@ -14,7 +14,9 @@ fn config(home: &std::path::Path) -> io::Result<TlsAcceptor> {
     let path = home.join("management.der");
     if !path.try_exists()? {
         // Older ESP32 mbedTLS checks the literal host against dNSName, rustls uses iPAddress.
-        let mut params = rcgen::CertificateParams::new(vec!["10.15.0.1".to_owned()])
+        let mut names=vec!["10.15.0.1".to_owned()];
+        if vm_disk::appliance() { names.push(net_lab::portal_ip()); }
+        let mut params = rcgen::CertificateParams::new(names)
             .map_err(io::Error::other)?;
         params.subject_alt_names.push(rcgen::SanType::DnsName(
             "10.15.0.1".try_into().map_err(io::Error::other)?,
@@ -74,6 +76,14 @@ pub async fn start(app: App) -> io::Result<()> {
     let tls = config(&home)?;
     let listener = tokio::net::TcpListener::bind("10.15.0.1:8788").await?;
     let stations = tokio::net::TcpListener::bind("10.15.0.1:8790").await?;
+    if vm_disk::appliance() {
+        let ip=net_lab::portal_ip();
+        let shared=tokio::net::TcpListener::bind(format!("{ip}:8443")).await?;
+        let routes=router(app.clone())
+            .layer(axum::Extension(Management))
+            .layer(axum::Extension(PortalAdmin(ip)));
+        serve(shared,tls.clone(),routes,true);
+    }
     let endpoints = reader_routes(app.clone());
     serve(stations, tls.clone(), endpoints, false);
     serve(
@@ -111,10 +121,11 @@ async fn xtensa_loopback() {
     axum::serve(admin, router(app)).await.unwrap();
 }
 fn serve(listener: tokio::net::TcpListener, tls: TlsAcceptor, routes: Router, admin: bool) {
+    let shared = admin && listener.local_addr().is_ok_and(|a| a.port()==8443);
     let limit = Arc::new(Semaphore::new(16));
     tokio::spawn(async move {
         while let Ok((tcp, peer)) = listener.accept().await {
-            if admin && !management_peer(peer.ip()) {
+            if (shared && !net_lab::portal_peer(peer.ip())) || (admin && !shared && !management_peer(peer.ip())) {
                 continue;
             }
             let Ok(guard) = limit.clone().try_acquire_owned() else {

@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-fn portal_ip() -> String {
+pub(crate) fn portal_ip() -> String {
     let octet = std::env::var("VX_PORTAL")
         .ok()
         .and_then(|s| s.parse::<u8>().ok())
@@ -34,26 +34,39 @@ fn first() -> u8 {
     })
 }
 
+pub(crate) fn portal_peer(ip: std::net::IpAddr) -> bool {
+    let std::net::IpAddr::V4(addr) = ip else { return false };
+    let last = addr.octets()[3];
+    (first()..first()+count() as u8).contains(&last) && addr.to_string()==format!("{}.{last}",prefix())
+}
+
 async fn only_lan(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     request: Request,
     next: Next,
 ) -> Response {
-    if !(first()..first() + count() as u8)
-        .any(|ip| peer.ip().to_string() == format!("{}.{ip}", prefix()))
+    if !portal_peer(peer.ip())
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    #[cfg(feature="appliance")]
+    let shared = crate::vm_disk::appliance();
+    #[cfg(not(feature="appliance"))]
+    let shared = false;
+    let ip = portal_ip();
     if request
         .headers()
         .get(header::HOST)
-        .is_none_or(|v| v != format!("{}:8080", portal_ip()).as_str() && v != "portal.vx.test:8080")
+        .is_none_or(|v| v != format!("{}:8080", portal_ip()).as_str() && v != "portal.vx.test:8080" && !(shared && (v==ip.as_str() || v=="portal.vx.test")))
     {
         return if request.method() == Method::GET {
-            Redirect::temporary(&format!("http://{}:8080/", portal_ip())).into_response()
+            Redirect::temporary(&if shared {format!("http://{ip}/")} else {format!("http://{ip}:8080/")}).into_response()
         } else {
             StatusCode::FORBIDDEN.into_response()
         };
+    }
+    if shared && request.method()==Method::GET && matches!(request.uri().path(),"/admin"|"/admin/") {
+        return Redirect::temporary(&format!("https://{ip}/admin/")).into_response();
     }
     if request.headers().get(header::ORIGIN).is_some_and(|v| {
         v != format!(
@@ -503,7 +516,7 @@ fn parse_devices(
 async fn reachable(addr: &str) -> bool {
     matches!(
         tokio::time::timeout(
-            Duration::from_millis(400),
+            Duration::from_millis(if cfg!(feature = "appliance") { 1500 } else { 400 }),
             tokio::net::TcpStream::connect(addr)
         )
         .await,

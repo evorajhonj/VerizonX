@@ -257,6 +257,8 @@ impl App {
 
 #[derive(Clone)]
 struct Management;
+#[derive(Clone)]
+struct PortalAdmin(String);
 async fn protect(req: Request, next: Next) -> Response {
     let h = req.headers();
     let host = h
@@ -266,7 +268,10 @@ async fn protect(req: Request, next: Next) -> Response {
     let secure = req.extensions().get::<Management>().is_some();
     let scheme = if secure { "https" } else { "http" };
     let valid_host = if secure {
-        host == "10.15.0.1:8788"
+        match req.extensions().get::<PortalAdmin>() {
+            Some(endpoint) => host == endpoint.0,
+            None => host == "10.15.0.1:8788",
+        }
     } else {
         matches!(host.split(':').next(), Some("localhost" | "127.0.0.1"))
     };

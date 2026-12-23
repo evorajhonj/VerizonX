@@ -1,5 +1,34 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 63: automatic WAN recovery
+
+The wired profile watches vxwan0 carrier, clears the old lease on disconnect,
+and restarts a single DHCP client when the cable returns. After 20 seconds
+without an address and default route it retries with the alternate broadcast
+setting. No modem IP or static address is assumed. Look for the gateway, no
+offer, cable, or overlap indication on tty1. A WAN lease alone does not lift
+billing protection: reachability, DNS and policy checks still apply.
+
+Build with tools/build-ab.sh candidate using the deployment key, never the lab key.
+Run tools/ab_panel.py with VX_WAN_TEST=1, VX_SHARED_TEST=1 and VX_MONITOR_TEST=1
+to simulate a 192.168.254.254 upstream and disconnect/reconnect it in QEMU.
+The .img.gz is a destructive whole-drive image. The signed .vxb is for the
+existing A/B updater only. An offline gateway cannot fetch a GitHub release.
+
+## Shared portal address (new builds only)
+
+On an isolated LAN with DHCP, browse to http://10.0.0.1/ for customers or
+https://10.0.0.1/admin/ for management (replace the IP if configured).
+The HTTP /admin shortcut redirects to HTTPS. The device certificate is
+self-signed; verify it on a trusted cable before using a shared network.
+Every client in the configured LAN pool can reach login. Keep the setup
+code private. The old direct management endpoint remains for recovery.
+
+Run the monitor test with VX_SHARED_TEST=1 as well as VX_MONITOR_TEST=1
+to check portless HTTP, the HTTPS redirect, login and authenticated logs.
+Firmware packages must be signed .vxb assets on the stable GitHub release.
+Staging is not installation: restart during downtime and verify the active build.
+
 ## Local hardware monitor
 
 The stable-channel candidate `artifacts/eee/VerizonX-eee-ab-monitor.img.gz` adds

@@ -20,6 +20,7 @@ import { SectionCard, ToggleRow } from "@/components/saas-primitives"
 type SetLine = "off" | "dtr" | "txd"
 export type SerialConfig = {
   port: string
+  promax?: boolean
   baud: number
   version: number
   billing?: boolean
@@ -48,6 +49,7 @@ export function SerialPort({
 }) {
   const [busy, lock] = useState(false)
   const [port, setPort] = useState(saved.port)
+  const [promax, setPromax] = useState(!!saved.promax)
   const [baud, setBaud] = useState(String(saved.baud))
   const [billing, setBilling] = useState(!!managed && !!saved.billing)
   const [line, setLine] = useState<SetLine>(saved.output ?? "off")
@@ -77,7 +79,7 @@ export function SerialPort({
             await send({
               version: saved.version,
               port,
-              baud: Number(baud),
+              baud: promax ? 9600 : Number(baud), promax,
               ...(managed
                 ? { billing, output, invert: output !== "off" && invert }
                 : {}),
@@ -124,7 +126,7 @@ export function SerialPort({
 
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Baud rate</Label>
-            <Select value={baud} onValueChange={setBaud}>
+            <Select disabled={promax} value={promax ? "9600" : baud} onValueChange={setBaud}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -138,6 +140,12 @@ export function SerialPort({
             </Select>
           </div>
 
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={promax} onChange={e => setPromax(e.target.checked)} />
+            <span>Allan 1239 PROMAX / CP2102 · 9600 8N1
+              <span className="block text-xs text-muted-foreground">Zero bytes only · 40 ms debounce · 350 ms gap. With standard mapping and faces, ₱20 earns twice the ₱10 rate.</span>
+            </span>
+          </label>
           {managed && (
             <>
               <div className="space-y-1.5">

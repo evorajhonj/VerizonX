@@ -47,10 +47,15 @@ while :; do
     done
     readers=${readers:-" not detected"}
     ip4=$(ip -4 -o addr show dev vxwan0 2>/dev/null | awk 'NR==1{print $4}')
-    ip4=${ip4:-"no lease"}
+    dhcp=$(cat /tmp/vx-dhcp-status 2>/dev/null)
+    if [ -z "$ip4" ]; then
+        ip4=${dhcp:-"no lease"}
+    elif [ -n "$dhcp" ]; then
+        ip4="$ip4  $dhcp"
+    fi
     listeners=$(netstat -lnt 2>/dev/null)
     admin=offline; portal=offline
-    case "$listeners" in *10.15.0.1:8788*) admin=listening;; esac
+    case "$listeners" in *:8443*) admin=listening;; esac
     case "$listeners" in *:8080*) portal=listening;; esac
     data="not mounted"
     if [ -f /rom/etc/vx-ab ];then
@@ -91,8 +96,10 @@ while :; do
         printf '\033[H\033[2J[!] VerizonX   Linux %s   %s\n\n' "$(uname -r)" "$(date +%T)"
         printf '[!] %s\n\n' "$stage"
         printf 'Storage     %s\nWAN         %s  %s\nLAN         %s\nUSB serial %s\n' "$data" "$w" "$ip4" "$l" "$readers"
-        printf 'Admin       %s  https://10.15.0.1:8788/admin/\nPortal      %s  %s\n' "$admin" "$portal" "$(cat /tmp/vx-portal 2>/dev/null)"
-        printf 'Admin client: 10.15.0.2/30\n'
+        url=$(cat /tmp/vx-portal 2>/dev/null)
+        admin_url=
+        [ -z "$url" ] || admin_url="https://${url#http://}admin/"
+        printf 'Admin       %s  %s\nPortal      %s  %s\n' "$admin" "$admin_url" "$portal" "$url"
         [ -z "$code" ] || printf 'Setup code (private):\n%s\n' "$code"
         printf '\nRecent events\n'
         tail -n 6 "$log"

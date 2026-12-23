@@ -2,7 +2,6 @@ import { useState } from "react"
 import {
   AlertTriangle,
   ArrowLeftRight,
-  ArrowRight,
   Cable,
   Check,
   HardDrive,
@@ -64,7 +63,6 @@ type Props = {
   data: Inventory
   save: (value: Roles, prefs?: Locale) => Promise<void>
   rescan: () => Promise<void>
-  close: () => void
 }
 
 const NONE = "__none__"
@@ -73,9 +71,8 @@ function size(n: number) {
   return n >= 1024 ? (n / 1024).toFixed(1) + " GiB" : n + " MiB"
 }
 
-export function Setup({ data: d, save, rescan, close }: Props) {
+export function Setup({ data: d, save, rescan }: Props) {
   const [prefs, setPrefs] = useState(d.locale)
-  const [step, go] = useState(0)
   const [pair, choose] = useState(
     d.saved ?? d.suggested ?? { wan: "", lan: "", version: 0 }
   )
@@ -86,7 +83,7 @@ export function Setup({ data: d, save, rescan, close }: Props) {
     d.ports.filter((p) => p.mac === mac).length === 1
   const valid = wan !== lan && unique(wan) && unique(lan)
   const port = (mac: string) => d.ports.find((p) => p.mac === mac)
-  const mode = d.demo ? "Demo adapters" : d.vm ? "VM router" : "Local preview"
+  const mode = d.demo ? "Demo adapters" : d.vm ? "Gateway" : "Local preview"
 
   async function perform(fn: () => Promise<void>) {
     setBusy(true)
@@ -155,7 +152,7 @@ export function Setup({ data: d, save, rescan, close }: Props) {
       : 0
 
   return (
-    <main className="max-w-3xl w-full mx-auto p-4 sm:p-8">
+    <section aria-label="Network and hardware">
       <Card className="gap-5 py-6 shadow-sm">
         <CardHeader className="px-6 space-y-4">
           <div className="flex items-center flex-wrap gap-2 justify-between">
@@ -170,53 +167,15 @@ export function Setup({ data: d, save, rescan, close }: Props) {
               Rescan
             </Button>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {["Ports", "Hardware", "Review"].map((label, i) => (
-              <div key={label} className="space-y-1.5">
-                <div
-                  className={cn(
-                    "rounded-full h-1.5 transition-colors",
-                    i <= step ? "bg-primary" : "bg-muted"
-                  )}
-                />
-                <p
-                  className={cn(
-                    "text-xs font-medium",
-                    i === step ? "text-primary" : "text-muted-foreground"
-                  )}
-                >
-                  {i + 1}. {label}
-                </p>
-              </div>
-            ))}
-          </div>
-          <div>
-            <CardTitle className="text-xl tracking-tight">
-              {
-                ["Assign network ports", "Check your hardware", "Review setup"][
-                  step
-                ]
-              }
-            </CardTitle>
-            <CardDescription className="mt-1">
-              {step === 0
-                ? d.missing
-                  ? "Saved adapter missing. Check the cables or select a replacement."
-                  : d.saved
-                    ? "Your saved roles follow each adapter’s permanent MAC address."
-                    : d.suggested
-                      ? "Suggested ports are ready. Check the cables before saving."
-                      : "Select two different Ethernet adapters. Virtual bridges and randomized addresses are excluded."
-                : step === 1
-                  ? "Verify detected USB-TTL readers and available storage before applying."
-                  : "Confirm permanent MAC bindings before saving your gateway profile."}
-            </CardDescription>
-          </div>
+          <CardTitle>Network &amp; Hardware</CardTitle>
+          <CardDescription>
+            {d.missing ? "A saved adapter is missing. Reconnect it or select a replacement." :
+              d.saved ? "Using saved WAN and LAN assignments." :
+              d.suggested ? "Automatic port selection. Save only to pin or override these ports." :
+              "Connect both adapters to assign network ports."}
+          </CardDescription>
         </CardHeader>
-
         <CardContent className="px-6 space-y-5">
-          {step === 0 && (
-            <>
               {prefs && (
                 <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5">
@@ -326,10 +285,6 @@ export function Setup({ data: d, save, rescan, close }: Props) {
                   </AlertDescription>
                 </Alert>
               )}
-            </>
-          )}
-
-          {step === 1 && (
             <div className="grid gap-3">
               <section className="rounded-lg border bg-muted/25 p-4 space-y-1.5">
                 <h2 className="font-semibold text-sm flex items-center gap-2">
@@ -372,15 +327,11 @@ export function Setup({ data: d, save, rescan, close }: Props) {
                 )}
                 <p className="text-xs text-muted-foreground">
                   {d.vm
-                    ? "New VM disks expand before first boot."
+                    ? "Storage detected on this gateway."
                     : "Local preview · no disks will be resized."}
                 </p>
               </section>
             </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-3">
               {d.vm && (
                 <Alert variant="warning">
                   <AlertTriangle />
@@ -390,30 +341,11 @@ export function Setup({ data: d, save, rescan, close }: Props) {
                   </AlertDescription>
                 </Alert>
               )}
-              <div className="rounded-lg border divide-y">
-                {(["wan", "lan"] as const).map((key) => (
-                  <div
-                    key={key}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
-                  >
-                    <span className="font-medium">
-                      {key === "wan" ? "WAN" : "Hotspot LAN"} ·{" "}
-                      {port(pair[key])?.name}
-                    </span>
-                    <code className="font-mono text-xs text-muted-foreground">
-                      {pair[key]}
-                    </code>
-                  </div>
-                ))}
-              </div>
               <p className="text-xs text-muted-foreground">
                 {d.vm
-                  ? "Saved roles apply on the next VM boot. Check your cabling before restarting."
+                  ? "Saved roles apply on the next boot. Check your cabling before restarting."
                   : "This saves a local profile only. Host networking stays unchanged."}
               </p>
-            </div>
-          )}
-
           {error && (
             <Alert variant="destructive">
               <AlertTriangle />
@@ -421,34 +353,14 @@ export function Setup({ data: d, save, rescan, close }: Props) {
             </Alert>
           )}
         </CardContent>
-
-        <CardFooter className="px-6 justify-between border-t pt-4">
-          <Button
-            disabled={busy}
-            variant="outline"
-            onClick={() => (step ? go(step - 1) : close())}
-          >
-            {step ? "Back" : d.saved ? "Cancel" : "Set up later"}
-          </Button>
-          <Button
-            disabled={
-              busy ||
-              (!valid && step !== 1) ||
-              (!!prefs && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(prefs.hostname))
-            }
-            onClick={() =>
-              step < 2
-                ? go(step + 1)
-                : perform(() =>
-                    save({ wan, lan, version: d.saved?.version ?? 0 }, prefs)
-                  )
-            }
-          >
-            {step === 2 ? "Save setup" : "Continue"}
-            {step === 2 ? <Check /> : <ArrowRight />}
+        <CardFooter className="flex flex-wrap gap-3 justify-between border-t pt-4">
+          <Button disabled={busy} variant="outline" onClick={() => {choose(d.saved ?? d.suggested ?? {wan:"",lan:"",version:0});setPrefs(d.locale);setError("")}}>Reset changes</Button>
+          <Button disabled={busy || !valid || (!!prefs && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(prefs.hostname))}
+            onClick={() => perform(() => save({wan,lan,version:d.saved?.version ?? 0}, prefs))}>
+            <Check /> Save network settings
           </Button>
         </CardFooter>
       </Card>
-    </main>
+    </section>
   )
 }

@@ -29,7 +29,7 @@ start_service(){
     echo "[!] VerizonX WAN=$1 LAN=$2 portal=$prefix.$portal" >/dev/console
     ip link set "$1" down && ip link set "$2" down || return 1
     ip link set "$1" name vxwan0 && ip link set "$2" name vxlan0 || return 1
-    echo "http://$prefix.$portal:8080/" >/tmp/vx-portal
+    echo "http://$prefix.$portal/" >/tmp/vx-portal
     echo "Applying network policy" >/tmp/vx-phase
     sed "s/192[.]0[.]2[.]/$prefix./g" /etc/vx.nft >/tmp/vx-active.nft
     {
@@ -44,6 +44,12 @@ start_service(){
     } >>/tmp/vx-active.nft
     "$bin" vm-rules >>/tmp/vx-active.nft || return 1
     "$bin" vm-queues >>/tmp/vx-active.nft || return 1
+    cat >>/tmp/vx-active.nft <<EOF
+
+insert rule inet vx_lab captive iifname "vxlan0" ip daddr $prefix.$portal tcp dport 80 redirect to :8080
+insert rule inet vx_lab captive iifname "vxlan0" ip daddr $prefix.$portal tcp dport 443 redirect to :8443
+insert rule inet vx_input input iifname "vxlan0" ip saddr $prefix.0/24 ip daddr $prefix.$portal tcp dport 8443 ct original proto-dst 443 accept
+EOF
     nft -f /tmp/vx-active.nft || return 1
     ip link set vxlan0 up && ip addr add "$prefix.$portal/24" dev vxlan0 || return 1
     ip addr add 10.15.0.1/30 dev vxlan0 || return 1
@@ -84,7 +90,7 @@ EOF
             procd_set_param env VX_PREFIX="$prefix" VX_PORTAL="$portal" VX_POOL="$size" VX_FIRST="$first" VX_DIRECT=1 VX_DATA_HOME="$home" VX_MANAGED_TTY=auto VX_PORT=8788 VX_SESSIONS="${12:-0}"
         fi
         case "$instance" in
-            wan) procd_set_param command /sbin/udhcpc -f -B -i vxwan0 -s /etc/vx-wan -t 5 -T 2 -A 5 ;;
+            wan) procd_set_param command /etc/vx-wan supervise ;;
             dns) procd_set_param command /usr/sbin/dnsmasq -k -C /tmp/vx-active.conf --dhcp-leasefile=/tmp/vx-dhcp.leases ;;
             policy) procd_set_param command "$bin" vm-policy ;;
             gateway)

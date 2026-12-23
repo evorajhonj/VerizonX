@@ -1,14 +1,62 @@
 #!/bin/sh
+# Keep one DHCP client. Restart on carrier changes or a missing route,
+# alternating broadcast and normal offers without guessing an address.
+if [ "$1" = supervise ]; then
+    pid=
+    stop_client() {
+        if [ -n "$pid" ]; then
+            kill "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            pid=
+        fi
+        ip -4 addr flush dev vxwan0
+        : >/tmp/vx-resolv
+    }
+    trap 'stop_client; exit 0' TERM INT
+    flag=-B
+    while :; do
+        if [ "$(cat /sys/class/net/vxwan0/carrier 2>/dev/null)" != 1 ]; then
+            [ -z "$pid" ] || stop_client
+            echo "waiting for cable" >/tmp/vx-dhcp-status
+            sleep 2
+            continue
+        fi
+        if [ -z "$pid" ]; then
+            echo "DHCP requesting" >/tmp/vx-dhcp-status
+            /sbin/udhcpc -f $flag -i vxwan0 -s /etc/vx-wan -t 4 -T 2 -A 4 &
+            pid=$!
+            ticks=0
+            if [ -n "$flag" ]; then flag=; else flag=-B; fi
+        fi
+        sleep 2
+        if ! kill -0 "$pid" 2>/dev/null; then
+            stop_client
+        elif ip -4 route show default dev vxwan0 | grep -q '^default via ' &&
+             ip -4 addr show dev vxwan0 | grep -q 'inet '; then
+            ticks=0
+        else
+            ticks=$((ticks+1))
+            if [ "$ticks" -ge 10 ]; then
+                stop_client
+                echo "DHCP retrying" >/tmp/vx-dhcp-status
+                sleep 3
+            fi
+        fi
+    done
+fi
 [ "$interface" = vxwan0 ] || exit 1
 echo "[!] WAN DHCP $1" >/dev/console
 case "$1" in
 deconfig)
     ip -4 addr flush dev vxwan0
     : >/tmp/vx-resolv ;;
+leasefail)
+    echo "no DHCP offer - retrying" >/tmp/vx-dhcp-status ;;
 bound|renew)
+    echo "invalid DHCP lease" >/tmp/vx-dhcp-status
     gw=${router%% *}
     case "$ip:$gw:$mask" in *[!0-9.:]*|:*|*::*|*:) exit 1;; esac
-    case "$ip" in "$VX_PREFIX".*|10.15.0.*) echo "[!] WAN overlaps LAN" >/dev/console; exit 1;; esac
+    case "$ip" in "$VX_PREFIX".*|10.15.0.*) echo "WAN overlaps LAN" >/tmp/vx-dhcp-status; exit 1;; esac
     if ! ip -4 addr show dev vxwan0 | grep -Fq "inet $ip/$mask "; then
         ip -4 addr flush dev vxwan0
         ip addr add "$ip/$mask" dev vxwan0 || exit 1
@@ -19,5 +67,6 @@ bound|renew)
         echo "nameserver $ns"
     done >/tmp/vx-resolv
     cp /tmp/vx-resolv /tmp/resolv.conf
+    echo "gateway $gw" >/tmp/vx-dhcp-status
     echo "[!] WAN lease active" >/dev/console ;;
 esac

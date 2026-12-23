@@ -48,6 +48,12 @@ case "$mode" in
         cp "$out/test-data/lab-v2.sqlite3" data/live/.verizonx-v2-lab/
         cp "$out/downloaded.vxb" data/live/pending.vxb
     fi ;;
+ candidate)
+    name=VerizonX-eee-i686-wan63
+    echo 63 >tree/floor
+    echo 63 >root/etc/vx-ab
+    test ! -e root/etc/vx-test-feed
+    install -m644 "$out/ota.pub" root/etc/vx-update.pub ;;
  base) install -m644 "$out/ota.pub" root/etc/vx-update.pub ;;
  test|failure|interrupt)
     name=fixture-$mode
@@ -76,8 +82,8 @@ cp "$mods/boot.img" tree/boot/grub/
 squash(){
     mksquashfs root "$1" -noappend -all-root -no-xattrs -b 262144 -comp xz -Xbcj x86 -p "dev/console c 600 0 0 5 1" -no-progress -processors 4 >sq.log
 }
-if [ "$mode" = prerelease ];then
-    echo 62 >root/etc/vx-ab
+if [[ "$mode" = prerelease || "$mode" = candidate ]];then
+    if [ "$mode" = prerelease ];then echo 62 >root/etc/vx-ab;fi
     test ! -e root/etc/verizonx
     python3 - <<'PY'
 from pathlib import Path
@@ -87,13 +93,20 @@ for p in Path("root").rglob("*"):
     if p.name.endswith((".key",".sqlite3",".db",".vxu",".vxb")) or __import__("re").search(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=]{24}",b) or b"preserve-this-record" in b or b"bench-voucher" in b:
         raise SystemExit(f"Unexpected private or fixture file {p}")
 PY
+    if [ "$mode" = candidate ]; then
+        squash base.sq
+        mkdir -p "$out/wan63"
+        python3 -B "$tools/sign_ab.py" 63 tree/kernel2 base.sq "$HOME/.local/share/verizonx-signing/eee-ota-ed25519.pem" "$out/wan63/VerizonX-v2-eee-i686.vxb"
+    else
     squash next.sq
     mkdir -p "$out/prerelease"
     python3 -B "$tools/sign_ab.py" 62 tree/kernel2 next.sq "$HOME/.local/share/verizonx-signing/ab-lab.pem" "$out/prerelease/VerizonX-v2-eee-i686.vxb"
     (cd "$out/prerelease";sha256sum VerizonX-v2-eee-i686.vxb >SHA256SUMS)
     exit 0
+    fi
+else
+    squash base.sq
 fi
-squash base.sq
 if [[ "$mode" =~ ^(test|failure|interrupt)$ ]];then
     echo 62 >root/etc/vx-ab
     if [ "$mode" = failure ];then
@@ -113,7 +126,7 @@ start=493568,size=1048576,type=83
 EOF
 mkfs.ext4 -q -b 4096 -d tree -E offset=1048576,lazy_itable_init=0,lazy_journal_init=0 disk 12288
 mkfs.ext4 -q -b 4096 -d data -E offset=252706816,lazy_itable_init=0,lazy_journal_init=0 disk 131072
-if [[ "$mode" != base && "$mode" != lab-base ]];then
+if [[ "$mode" != candidate && "$mode" != base && "$mode" != lab-base ]];then
     dd if=disk of=seed.ext4 bs=1M skip=241 count=512 status=none
     debugfs -w -R 'set_inode_field /live/.verizonx-v2-lab/lab-v2.sqlite3 uid 65534' seed.ext4
     dd if=seed.ext4 of=disk bs=1M seek=241 conv=notrunc status=none
@@ -121,7 +134,7 @@ fi
 dd if=base.sq of=disk bs=1M seek=49 conv=notrunc status=none
 echo "(hd0) $tmp/disk" >map
 $g/grub-bios-setup -m "$tmp/map" -d "$tmp/tree/boot/grub" -r "hd0,msdos1" "$tmp/disk"
-if [[ "$mode" = base || "$mode" = lab-base ]];then
+if [[ "$mode" = candidate || "$mode" = base || "$mode" = lab-base ]];then
     gzip -1c disk >"$out/$name.img.gz"
     (cd "$out";sha256sum "$name.img.gz" >"$name.sha256")
 else

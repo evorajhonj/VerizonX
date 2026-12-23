@@ -131,6 +131,8 @@ pub fn initialize(db: &mut Connection, now: i64) -> Result<()> {
     CREATE TABLE IF NOT EXISTS satellite_events(event TEXT PRIMARY KEY,raw INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS serial_config(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL,port TEXT NOT NULL,baud INTEGER NOT NULL) STRICT;
     INSERT OR IGNORE INTO serial_config VALUES(1,0,'auto',300);
+    CREATE TABLE IF NOT EXISTS serial_profile(id INTEGER PRIMARY KEY CHECK(id=1),promax INTEGER NOT NULL CHECK(promax IN(0,1))) STRICT;
+    INSERT OR IGNORE INTO serial_profile VALUES(1,0);
     CREATE TABLE IF NOT EXISTS serial_gate(id INTEGER PRIMARY KEY CHECK(id=1),billing INTEGER NOT NULL,output TEXT NOT NULL,invert INTEGER NOT NULL) STRICT;
     INSERT OR IGNORE INTO serial_gate VALUES(1,0,'off',0);
     CREATE TABLE IF NOT EXISTS price_sets(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE COLLATE NOCASE) STRICT;
@@ -374,7 +376,12 @@ pub fn station_burst(
         }
         return Ok(json!({"accepted":true,"replayed":true}));
     }
-    if source == "remote" {
+    // Preserve a single audit event for a 20-pulse coin on the existing tariff schema.
+    let double = source=="serial" && station==1 && raw==20
+        && crate::reader::promax_twenty(&tx)?;
+    if double {
+        b.pulses=10;
+    } else if source == "remote" {
         b.pulses = crate::stations::pulse_map(&tx, station)?
             .decode(u32::try_from(raw).map_err(|_| Error::Invalid)?)?;
     } else if !matches!(b.pulses, 1 | 5 | 10) {
@@ -401,10 +408,12 @@ pub fn station_burst(
         .optional()?
         .ok_or(Error::Invalid)?;
     let seconds:i64=tx.query_row("SELECT max(1,(coalesce((SELECT o.minutes FROM local_rates o WHERE o.station=stations.id AND o.pulses=?1),minutes)+CASE WHEN starts<=started AND until_ms>started THEN bonus ELSE 0 END)*stations.multiplier/100)*60 FROM tariffs,leases JOIN stations ON stations.id=leases.station WHERE pulses=?1 AND leases.id=?2",params![b.pulses,b.lease],|r|r.get(0))?;
+    let units=if double {2} else {1};
+    let (face,seconds)=(face*units,seconds*units);
     crate::shop::log(&tx, now, source, &format!("Accepted PHP {face}"), Some(&id))?;
     tx.execute("INSERT INTO batches(event,lease,customer,station,pulses,cents,seconds,created,source) VALUES(?1,?2,?3,?8,?4,?9*100,?5,?6,?7)",
         params![b.event,b.lease,id,b.pulses,seconds,now,source,station,face])?;
-    if source == "remote" {
+    if double || source == "remote" {
         tx.execute(
             "INSERT INTO satellite_events VALUES(?1,?2)",
             params![b.event, raw],
@@ -412,6 +421,9 @@ pub fn station_burst(
     }
     tx.execute("INSERT INTO deposit_speed SELECT ?1,down,up FROM rate_speed WHERE pulses=?2 AND (down>0 OR up>0)",params![b.event,b.pulses])?;
     tx.execute("UPDATE batches SET (mb,validity,cap,penalty,points)=(SELECT mb,validity,cap,penalty,coalesce((SELECT o.points FROM local_rates o WHERE o.station=batches.station AND o.pulses=?1),points) FROM tariffs WHERE pulses=?1) WHERE event=?2",params![b.pulses,b.event])?;
+    if double {
+        tx.execute("UPDATE batches SET mb=mb*2,points=points*2 WHERE event=?1",[&b.event])?;
+    }
     tx.execute(
         "UPDATE leases SET deadline=min(started+120000,max(deadline,?2+(SELECT extension*1000 FROM temp.slot_config))) WHERE id=?1",
         params![b.lease, now],

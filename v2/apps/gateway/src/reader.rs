@@ -31,6 +31,15 @@ struct Counter {
     last: Option<u64>,
     count: u32,
 }
+const PROMAX_TIMING: (u64, u64) = (40, 350);
+fn signal(bytes: &[u8], promax: bool) -> bool {
+    if promax {
+        bytes.contains(&0)
+    } else {
+        !bytes.is_empty()
+    }
+}
+
 impl Counter {
     #[cfg(test)]
     fn observe(&mut self, ms: u64, data: bool) -> Option<u32> {
@@ -111,20 +120,32 @@ fn open(_: &std::path::Path, _: u32) -> std::io::Result<std::fs::File> {
     Err(std::io::Error::other("Linux serial bench only"))
 }
 
-fn pin(app: &crate::App, observed: i64) -> Option<String> {
+fn pin(app: &crate::App, observed: i64, promax: bool) -> Option<String> {
     let mut store = app.store.lock().ok()?;
     // Pin on the first observation, never look up a new owner at burst completion.
     let id = store
         .db
         .query_row(
-            "UPDATE leases SET deadline=min(started+120000,max(deadline,?1+2000))
+            "UPDATE leases SET deadline=min(started+120000,max(deadline,?1+?2))
         WHERE station=1 AND closed IS NULL AND started<?1 AND deadline>?1 RETURNING id",
-            [observed],
+            [observed, if promax { 5000 } else { 2000 }],
             |r| r.get::<_, String>(0),
         )
         .ok()?;
     store.pending = Some(id.clone());
     Some(id)
+}
+pub(crate) fn promax_twenty(db: &rusqlite::Connection) -> crate::Result<bool> {
+    Ok(mapping(db)?.counts==[1,5,10] && config(db)?.promax && db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM coin_faces WHERE enabled=1 AND (channel!=pesos OR pesos=20))",
+        [],|r| r.get::<_,bool>(0))?)
+}
+fn serial_value(db: &rusqlite::Connection, pulses: u32) -> crate::Result<i64> {
+    let m = mapping(db)?;
+    if pulses == 20 && m.counts == [1, 5, 10] && config(db)?.promax {
+        return Ok(20);
+    }
+    m.decode(pulses)
 }
 fn finish(app: &crate::App, lease: Option<String>, pulses: u32) -> bool {
     let Ok(mut store) = app.store.lock() else {
@@ -133,7 +154,7 @@ fn finish(app: &crate::App, lease: Option<String>, pulses: u32) -> bool {
     let now = app.epoch + app.start.elapsed().as_millis() as i64;
     store.pending = None;
     if let Some(lease) = lease
-        && let Ok(peso) = mapping(&store.db).and_then(|m| m.decode(pulses))
+        && let Ok(peso) = serial_value(&store.db, pulses)
     {
         let b = crate::ledger::Burst {
             lease,
@@ -302,6 +323,8 @@ pub struct SerialConfig {
     port: String,
     baud: u32,
     #[serde(default)]
+    promax: bool,
+    #[serde(default)]
     billing: bool,
     #[serde(default)]
     output: Output,
@@ -310,7 +333,7 @@ pub struct SerialConfig {
 }
 pub fn config(db: &rusqlite::Connection) -> crate::Result<SerialConfig> {
     Ok(db.query_row(
-        "SELECT version,port,baud,billing,output,invert FROM serial_config JOIN serial_gate USING(id) WHERE id=1",
+        "SELECT version,port,baud,billing,output,invert,promax FROM serial_profile JOIN serial_config USING(id) JOIN serial_gate USING(id) WHERE id=1",
         [],
         |r| {
             Ok(SerialConfig {
@@ -322,7 +345,7 @@ pub fn config(db: &rusqlite::Connection) -> crate::Result<SerialConfig> {
                     "off"=>Output::Off,"dtr"=>Output::Dtr,"txd"=>Output::Txd,
                     _=>return Err(rusqlite::Error::InvalidQuery)
                 },
-                invert:r.get(5)?,
+                invert:r.get(5)?,promax:r.get(6)?,
             })
         },
     )?)
@@ -335,7 +358,8 @@ pub fn configure(
 ) -> crate::Result<()> {
     use crate::Error;
     let managed = monitor.lock().map_err(|_| Error::Internal)?.managed;
-    if (!managed && c.billing)
+    if (c.promax && c.baud != 9600)
+        || (!managed && c.billing)
         || (c.output != Output::Off && (!c.billing || c.port == "auto"))
         || (c.output == Output::Off && c.invert)
     {
@@ -360,6 +384,7 @@ pub fn configure(
     {
         return Err(Error::Conflict);
     }
+    tx.execute("UPDATE serial_profile SET promax=?1 WHERE id=1", [c.promax])?;
     tx.execute(
         "UPDATE serial_gate SET billing=?1,output=?2,invert=?3 WHERE id=1",
         rusqlite::params![c.billing, c.output.name(), c.invert],
@@ -369,9 +394,10 @@ pub fn configure(
         now,
         "Owner",
         &format!(
-            "Serial reader: {} at {} baud, billing={}, SET={}, inverted={}",
+            "Serial reader: {} at {} baud, PROMAX={}, billing={}, SET={}, inverted={}",
             c.port,
             c.baud,
+            c.promax,
             c.billing,
             c.output.name(),
             c.invert
@@ -495,7 +521,7 @@ pub(crate) fn start_path(app: crate::App, path: std::ffi::OsString, billing: boo
                     }
                     let data = match (&file).read(&mut bytes) {
                         Ok(0) => break,
-                        Ok(_) => true,
+                        Ok(n) => signal(&bytes[..n], cfg.promax),
                         Err(e) if e.kind() == ErrorKind::WouldBlock => false,
                         Err(e) if e.kind() == ErrorKind::Interrupted => continue,
                         Err(_) => break,
@@ -503,7 +529,11 @@ pub(crate) fn start_path(app: crate::App, path: std::ffi::OsString, billing: boo
                     let observed = app.epoch + app.start.elapsed().as_millis() as i64;
                     let before = count.count;
                     if before == 0 && data {
-                        timing = monitor.lock().unwrap().timing;
+                        timing = if cfg.promax {
+                            PROMAX_TIMING
+                        } else {
+                            monitor.lock().unwrap().timing
+                        };
                     }
                     let done = count.sample(start.elapsed().as_millis() as u64, data, timing);
                     if let Some(n) = done {
@@ -521,7 +551,7 @@ pub(crate) fn start_path(app: crate::App, path: std::ffi::OsString, billing: boo
                         updates.send_replace(());
                     }
                     if billing && data && (before == 0 || done.is_some()) {
-                        pinned = pin(&app, observed);
+                        pinned = pin(&app, observed, cfg.promax);
                     }
                     std::thread::sleep(Duration::from_millis(10));
                 }
@@ -662,4 +692,82 @@ fn serial_mapping_is_atomic_and_calibration_cannot_sell() {
     assert!(saved.decode(1).is_err());
     assert!(saved.decode(0).is_err());
     assert_eq!(crate::ledger::stats(&db, 6).unwrap()["sales"], 0);
+}
+
+#[test]
+fn promax_capture_and_rapid_boundaries() {
+    let mut c = Counter::default();
+    let mut coins = Vec::new();
+    let capture = include_str!("../../../db/fixtures/cp2102-ms.txt");
+    for t in capture
+        .split_whitespace()
+        .map(|t| t.parse::<u64>().unwrap())
+    {
+        if let Some(n) = c.sample(t, signal(&[0], true), PROMAX_TIMING) {
+            coins.push(n);
+        }
+    }
+    coins.push(c.sample(100000, false, PROMAX_TIMING).unwrap());
+    assert_eq!(coins, [5, 5, 1, 5, 10, 20, 20, 20, 20]);
+    assert_eq!(c.sample(100001, false, PROMAX_TIMING), None);
+    assert!(!signal(&[1, 255], true));
+    assert_eq!(c.sample(101000, true, PROMAX_TIMING), None);
+    assert_eq!(c.sample(101040, true, PROMAX_TIMING), None);
+    assert_eq!(c.sample(101350, true, PROMAX_TIMING), Some(1));
+    assert_eq!(c.sample(101699, false, PROMAX_TIMING), None);
+    assert_eq!(c.sample(101700, false, PROMAX_TIMING), Some(1));
+
+    let mut db = rusqlite::Connection::open_in_memory().unwrap();
+    crate::ledger::initialize(&mut db, 0).unwrap();
+    assert!(serial_value(&db, 20).is_err());
+    db.execute_batch(
+        "UPDATE serial_profile SET promax=1;UPDATE serial_config SET baud=9600;
+        INSERT INTO customers(id,checkpoint) VALUES('a',0);",
+    )
+    .unwrap();
+    let lease = crate::ledger::apply(
+        &mut db,
+        "a",
+        crate::ledger::Command {
+            request: crate::random_id(),
+            action: crate::ledger::Action::Reserve,
+        },
+        0,
+    )
+    .unwrap()["lease"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for (i, n) in coins.iter().enumerate() {
+        let event = crate::random_id();
+        let pulses = serial_value(&db, *n).unwrap();
+        let burst = || crate::ledger::Burst {
+            lease: lease.clone(),
+            event: event.clone(),
+            pulses,
+        };
+        for replay in [false, true] {
+            let res = crate::ledger::accept(&mut db, burst(), i as i64 + 1, "serial").unwrap();
+            assert_eq!(res["replayed"], replay);
+        }
+    }
+    let receipt = crate::ledger::apply(
+        &mut db,
+        "a",
+        crate::ledger::Command {
+            request: crate::random_id(),
+            action: crate::ledger::Action::Finish { lease },
+        },
+        100,
+    )
+    .unwrap();
+    assert_eq!(receipt["cents"], 10600);
+    assert_eq!(receipt["seconds"], 108900);
+    assert_eq!(
+        crate::ledger::view(&db, "a", 100).unwrap()["remaining_ms"],
+        108900000
+    );
+    db.execute_batch("UPDATE pulse_mapping SET five=20")
+        .unwrap();
+    assert_eq!(serial_value(&db, 20).unwrap(), 5);
 }

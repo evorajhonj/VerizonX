@@ -12,7 +12,8 @@ work=Path(tempfile.mkdtemp())
 print("Working in",work,flush=True)
 os.chdir(work)
 disk=work/"disk"
-with gzip.open(out.parent/("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz")) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
+wan_test=monitor_only and os.environ.get("VX_WAN_TEST")=="1"
+with gzip.open(out.parent/("VerizonX-eee-i686-wan63.img.gz" if wan_test else ("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz"))) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
 salt=secrets.token_bytes(16)
 encoded=ctypes.create_string_buffer(256)
 fn=ctypes.CDLL("libargon2.so.1").argon2id_hash_encoded
@@ -42,11 +43,19 @@ def boot(mode):
         free.bind(("127.0.0.1",0));port=free.getsockname()[1]
     cmd=[os.environ["QEMU"],"-L",os.environ["SEABIOS"],"-machine","pc,accel=tcg","-cpu","max,-lm","-m","768",
         "-display","none","-monitor","unix:mon,server=on,wait=off","-serial","stdio","-no-reboot","-drive",f"file={disk},format=raw,if=ide",
-        "-netdev","user,id=wan,net=192.168.81.0/24,ipv6=off"+("" if mode=="stage" and not monitor_only else ",restrict=on"),
+        "-netdev","user,id=wan,net=192.168.81.0/24,ipv6=off"+("" if mode=="stage" and (not monitor_only or wan_test) else ",restrict=on"),
         "-device","e1000,romfile=,netdev=wan,mac=52:54:00:12:34:51",
         "-netdev",f"user,id=lan,restrict=on,net=10.15.0.0/24,host=10.15.0.2,hostfwd=tcp:127.0.0.1:{port}-10.15.0.1:8788",
         "-device","qemu-xhci,id=usb"]
     if monitor_only: cmd+=["-chardev","null,id=coin","-device","usb-serial,chardev=coin,always-plugged=on,bus=usb.0"]
+    if monitor_only and os.environ.get("VX_SHARED_TEST")=="1":
+        with socket.socket() as free:
+            free.bind(("127.0.0.1",0)); http=free.getsockname()[1]
+        os.environ["VX_HTTP_PORT"]=str(http)
+        cmd=[s.replace("10.15.0.0/24,host=10.15.0.2","10.0.0.0/24,host=10.0.0.20").replace(
+            "-10.15.0.1:8788",f"-10.0.0.1:443,hostfwd=tcp:127.0.0.1:{http}-10.0.0.1:80") for s in cmd]
+    if wan_test:
+        cmd=[s.replace("192.168.81.0/24","192.168.254.0/24,host=192.168.254.254") for s in cmd]
     adapter="usb-net,netdev=lan,mac=52:54:00:12:34:52,bus=usb.0"
     if mode!="stage":cmd+=["-device",adapter]
     log=Path(mode+".log")
@@ -74,10 +83,24 @@ def boot(mode):
                     p.kill();break
                 if mode in ("stage","new","old") and "vxwan0: renamed" in txt:
                     try:
-                        req=urllib.request.Request(f"https://127.0.0.1:{port}/api/v2/bootstrap",headers={"Host":"10.15.0.1:8788"})
+                        req=urllib.request.Request(f"https://127.0.0.1:{port}/api/v2/bootstrap",headers={"Host":"10.0.0.1" if os.environ.get("VX_HTTP_PORT") else "10.15.0.1:8788"})
                         with urllib.request.urlopen(req,timeout=2,context=ssl._create_unverified_context()) as r: assert json.load(r)["configured"]
                     except OSError:continue
                     time.sleep(6)
+                    if wan_test:
+                        for _ in range(60):
+                            if "WAN lease active" in log.read_text(errors="replace"):break
+                            time.sleep(1)
+                        else:raise RuntimeError("no initial DHCP lease")
+                        monitor("set_link wan off")
+                        time.sleep(9)
+                        monitor("set_link wan on")
+                        for _ in range(50):
+                            if log.read_text(errors="replace").count("WAN lease active")>=2:break
+                            time.sleep(1)
+                        else:raise RuntimeError("no DHCP recovery")
+                        print("PASS: WAN lease renewed after disconnect")
+                        time.sleep(6)
                     monitor("screendump "+mode+".ppm")
                     # Never automatically repeat a potentially successful staging POST.
                     for retry in range(1 if mode == "stage" else 3):
