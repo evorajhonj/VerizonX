@@ -268,19 +268,20 @@ struct Management;
 struct PortalAdmin(String);
 #[derive(Clone)]
 struct PrivateLan;
+fn private_peer_allowed(ip: std::net::IpAddr) -> bool {
+    #[cfg(feature="net-lab")]
+    { net_lab::portal_peer(ip) }
+    #[cfg(not(feature="net-lab"))]
+    { let _ = ip; false }
+}
 async fn protect(mut req: Request, next: Next) -> Response {
     let private = req.extensions().get::<PrivateLan>().is_some();
     if private {
         let Some(peer) = req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|p| p.0) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        let permitted = setup::on_appliance() && {
-            // Plain HTTP is available only on the isolated single-client LAN.
-            let leases = fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default();
-            let ip = peer.ip().to_string();
-            let mut clients = leases.lines().filter_map(|l| l.split_whitespace().nth(2));
-            clients.next() == Some(ip.as_str()) && clients.next().is_none()
-        };
+        // Preserve the LAN address allowlist; static clients need no DHCP lease.
+        let permitted = setup::on_appliance() && private_peer_allowed(peer.ip());
         if !permitted {
             return if req.method()==Method::GET && matches!(req.uri().path(), "/admin"|"/admin/") {
                 Html(include_str!("../../../ui/customer/mobile-admin.html").replace("{{IP}}",&peer.ip().to_string())).into_response()
