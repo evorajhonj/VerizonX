@@ -69,6 +69,8 @@ enum Error {
     Unauthorized,
     Banned,
     Conflict,
+    WaitingDhcp,
+    ActiveBrowser,
     Busy,
     Limited,
     Voucher,
@@ -89,6 +91,8 @@ impl IntoResponse for Error {
             Error::Voucher => (400, "Voucher invalid, expired or already used."),
             Error::Invalid => (400, "Invalid request"),
             Error::Unauthorized => (401, "Sign-in or setup verification failed"),
+            Error::WaitingDhcp => (425, "Connecting to hotspot…"),
+            Error::ActiveBrowser => (409, "Use the original browser for this WiFi session."),
             Error::Conflict => (409, "State changed. Refresh and try again."),
             Error::Busy => (409, "Coin slot busy"),
             Error::Outage => (503, "Connection unavailable. Credit is protected."),
@@ -496,6 +500,13 @@ async fn command(
     h: HeaderMap,
     Json(cmd): Json<ledger::Command>,
 ) -> Result<Json<Value>> {
+    customer_command(a, h, cmd, |_, _, _| Ok(())).await
+}
+
+async fn customer_command(
+    a: App, h: HeaderMap, cmd: ledger::Command,
+    bind: impl FnOnce(&mut Store, &str, i64) -> Result<()> + Send + 'static,
+) -> Result<Json<Value>> {
     let id = auth::identity(&h, DEVICE)?;
     let monitor = a.reader.clone();
     let v = a
@@ -524,6 +535,7 @@ async fn command(
                 }
                 _ => {}
             }
+            bind(s, &id, n)?;
             ledger::apply(&mut s.db, &id, cmd, n)
         })
         .await?;

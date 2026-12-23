@@ -1,5 +1,16 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 65: Insert Coin recovery
+
+On build 64 use System > Updates > Offline firmware upload with the signed
+VerizonX-v2-eee-i686.vxb from build 65. Back up first. Restart after staging.
+No DHCP pool or reader changes are required.
+
+All DHCP pool addresses now accept real client MACs. A reservation retries
+a temporary missing lease using the same request ID. No payments are retried.
+Switching from the captive window to a browser can replace an empty binding;
+use the original browser for active time, saved coins, or recent attempts.
+
 ## Build 64: private first login and offline updates
 
 Fresh Eee install: use VerizonX-eee-i686-plug64.img.gz on a spare disk only.

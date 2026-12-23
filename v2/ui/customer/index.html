@@ -257,12 +257,16 @@ try{theme(localStorage.getItem('vx-dark')==='true')}catch{}
 $('theme').onclick=()=>theme(!document.body.classList.contains('dark'))
 let data, busy=false, identified=false, down=true, poll, stamp=0
 let logoId="",mediaId="",icons=[],afterPayment=false
-async function api(path,body){
+async function api(path,body,retries=3){
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),10000)
   let response
   try{response=await fetch('/api/v2/'+path,{signal:controller.signal,...(body?{method:'POST',headers:{'X-VX2':'local','Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store',headers:{...(logoId?{'X-VX-Logo':logoId}:{}),...(mediaId?{'X-VX-Media':mediaId}:{})}})})}finally{clearTimeout(timeout)}
   if(!response.ok){
+    if(response.status===425 && retries>0 && (!body || body.action==='reserve')){
+      await new Promise(resolve=>setTimeout(resolve,450))
+      return api(path,body,retries-1)
+    }
     if(response.status===401)identified=false
     throw new Error(!identified?'Waiting for owner setup.':(await response.json()).error)
   }

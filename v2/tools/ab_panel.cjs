@@ -34,7 +34,7 @@ try{
      const rejected=await page.evaluate(async()=> (await fetch("/api/v2/github-update",{method:"POST",headers:{"x-vx2":"local","x-confirm":"OFFLINE"},body:new Uint8Array(5000)})).status);
      assert.equal(rejected,400);
      const response=page.waitForResponse(r=>r.url().endsWith("/api/v2/github-update"),{timeout:150000});
-     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/plug64/VerizonX-v2-eee-i686.vxb"));
+     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/portal65/VerizonX-v2-eee-i686.vxb"));
      await page.getByRole("button",{name:"Continue",exact:true}).click();
      const res=await response;
      assert.equal(res.status(),200);

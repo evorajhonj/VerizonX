@@ -96,7 +96,7 @@ fn bind_verified(
 ) -> Result<()> {
     use rusqlite::OptionalExtension;
     let ip = addr.octets()[3];
-    let mac = leases.get(&ip).ok_or(Error::Conflict)?;
+    let mac = leases.get(&ip).ok_or(Error::WaitingDhcp)?;
     let paid =
         s.db.query_row(
             "SELECT remaining>0 FROM customers WHERE id=?1",
@@ -105,14 +105,29 @@ fn bind_verified(
         )
         .optional()?
         .ok_or(Error::Unauthorized)?;
-    let conflicts = s.network.bindings.iter().any(|(&other, owner)| {
-        (other == ip) != (owner == &id)
-            && leases
-                .get(&other)
-                .is_some_and(|v| s.network.identities.get(&other) == Some(v))
-    });
-    if conflicts {
-        return Err(Error::Conflict);
+    // A captive browser can leave an empty binding when the phone opens its regular browser.
+    // Never move an active pass, a coin reservation, stored coins or attempt limits.
+    for (&other, owner) in &s.network.bindings {
+        if (other == ip) == (owner == &id)
+            || !leases.get(&other).is_some_and(|v| s.network.identities.get(&other) == Some(v))
+        {
+            continue;
+        }
+        if other != ip {
+            return Err(Error::ActiveBrowser);
+        }
+        customers::allowed(&s.db, owner)?;
+        let protected: bool = s.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM customers WHERE id=?1 AND remaining>0)
+             OR EXISTS(SELECT 1 FROM leases WHERE customer=?1 AND (closed IS NULL OR
+                 (outcome='empty' AND closed>?2-(SELECT max(window_s,cooldown)*1000 FROM temp.slot_config))))
+             OR EXISTS(SELECT 1 FROM batches WHERE customer=?1 AND spent_on IS NULL
+                 AND event NOT IN (SELECT event FROM deposit_voids))",
+            rusqlite::params![owner, n], |r| r.get(0),
+        )?;
+        if protected {
+            return Err(Error::ActiveBrowser);
+        }
     }
     customers::observe(&mut s.db, &id, &addr.to_string(), mac, n)?;
     if command || paid {
@@ -121,6 +136,35 @@ fn bind_verified(
         s.network.bindings.insert(ip, id);
     }
     Ok(())
+}
+
+#[test]
+fn real_phones_can_reserve_from_first_pool_addresses() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = App::open(dir.path().join("data")).unwrap();
+    let mut s = app.store.lock().unwrap();
+    let (leases, _) = parse_devices(
+        "200 aa:bb:cc:dd:ee:01 10.0.0.20 phone *\n200 de:ad:be:ef:00:22 10.0.0.21 tablet *",
+        100, "10.0.0", 20, 8);
+    assert_eq!(leases.len(), 2);
+    let addr = [10,0,0,20].into();
+    s.db.execute_batch("INSERT INTO customers(id,checkpoint) VALUES('old',0),('phone',0);").unwrap();
+    assert_eq!(bind_verified(&mut s, "phone".into(), addr, &Devices::new(), 1, true), Err(Error::WaitingDhcp));
+    bind_verified(&mut s, "old".into(), addr, &leases, 2, true).unwrap();
+    bind_verified(&mut s, "phone".into(), addr, &leases, 3, true).unwrap();
+    assert_eq!(s.network.bindings[&20], "phone");
+    network::set_hold(&mut s.db, false, 4).unwrap();
+    let cmd = serde_json::from_value(json!({"request":"0123456789abcdef0123456789abcdef","action":"reserve"})).unwrap();
+    let receipt = ledger::apply(&mut s.db, "phone", cmd, 5).unwrap();
+    assert!(receipt["lease"].is_string());
+    assert_eq!(bind_verified(&mut s, "old".into(), addr, &leases, 6, true), Err(Error::ActiveBrowser));
+    s.db.execute("UPDATE leases SET closed=7,outcome='empty'", []).unwrap();
+    assert_eq!(bind_verified(&mut s, "old".into(), addr, &leases, 8, true), Err(Error::ActiveBrowser));
+    s.db.execute_batch("UPDATE leases SET outcome='saved';
+        INSERT INTO batches(event,lease,customer,station,pulses,cents,seconds,created,source)
+        SELECT 'deposit',id,customer,station,1,100,900,6,'serial' FROM leases;").unwrap();
+    assert_eq!(bind_verified(&mut s, "old".into(), addr, &leases, 9, true), Err(Error::ActiveBrowser));
+    assert_eq!(s.network.bindings[&20], "phone");
 }
 
 #[test]
@@ -141,11 +185,11 @@ fn randomized_address_requires_continuity() {
     bind_verified(&mut s, "owner".into(), a, &leases, 1, true).unwrap();
     assert_eq!(
         bind_verified(&mut s, "new".into(), a, &leases, 2, true),
-        Err(Error::Conflict)
+        Err(Error::ActiveBrowser)
     );
     assert_eq!(
         bind_verified(&mut s, "owner".into(), b, &leases, 3, false),
-        Err(Error::Conflict)
+        Err(Error::ActiveBrowser)
     );
     assert_eq!(
         bind_verified(&mut s, "unknown".into(), b, &leases, 3, false),
@@ -204,13 +248,12 @@ async fn bind_customer(
     h: HeaderMap,
     Json(cmd): Json<ledger::Command>,
 ) -> Result<Response> {
-    let id = auth::identity(&h, DEVICE)?;
     let std::net::IpAddr::V4(addr) = peer.ip() else {
         return Err(Error::Unauthorized);
     };
-    a.run(move |s, n| bind_verified(s, id, addr, &clients(), n, true))
-        .await?;
-    command(State(a), h, Json(cmd))
+    customer_command(a, h, cmd, move |s, id, n| {
+        bind_verified(s, id.to_owned(), addr, &clients(), n, true)
+    })
         .await
         .map(IntoResponse::into_response)
 }
@@ -491,9 +534,6 @@ fn parse_devices(
                     }
                 })
             {
-                return None;
-            }
-            if ip - start < 2 && mac != format!("02:00:00:00:00:0{}", ip - start + 2) {
                 return None;
             }
             let label = fields.next().filter(|v| {
