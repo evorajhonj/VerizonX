@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VerizonX · Local admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6fb;color:#19182a;font:15px/1.5 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:16px}
+main{width:min(100%,400px);background:white;border:1px solid #dedeea;box-shadow:0 16px 55px #27175d0a;border-radius:20px;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center}b{font-size:20px;letter-spacing:-1px}b span,a{color:#563ad0}small{color:#166344;background:#eaf8f1;padding:4px 10px;border-radius:30px}
+h1{margin:26px 0 4px;font-size:24px;letter-spacing:-.8px}p{margin:0 0 18px;color:#585972}a{font-weight:600}a.open{display:block;border-radius:12px;text-align:center;background:#563ad0;color:white;padding:14px;text-decoration:none}
+details{border-top:1px solid #e8e8ef;padding-top:16px;margin-top:20px}summary{font-weight:600;cursor:pointer}details p{margin:12px 0;font-size:14px}
+</style></head><body><main>
+<header><b>Verizon<span>X</span></b><small>Local network</small></header>
+<h1>Admin access</h1>
+<p>{{IP}} · No coins or internet required.</p>
+<a class="open" href="https://{{IP}}/admin/">Open secure admin →</a>
+<details><summary>Phone shows a hotspot warning?</summary>
+<p>Use Chrome or Safari, not the WiFi sign-in window. Stay on this WiFi.</p>
+<p>Owner devices only: obtain the certificate over a private connection. Before installing, verify the downloaded file’s SHA-256 against <strong>Admin CA SHA256</strong> on the physical vendo. Do not trust an unverified download.</p>
+<a href="/admin/verizonx.crt">Download device certificate</a>
+<p>Android: Settings → Security → Install a certificate → CA certificate. On iPhone, install the verified profile and enable it in Certificate Trust Settings.</p>
+<p>Return here and open secure admin. Enter your password only on HTTPS without warnings.</p>
+</details></main></body></html>

@@ -50,6 +50,64 @@ fn config(home: &std::path::Path) -> io::Result<TlsAcceptor> {
         home.join("management.sha256"),
         format!("{:x}\n", sha2::Sha256::digest(der)),
     )?;
+    acceptor(key, der)
+}
+
+#[cfg(feature="appliance")]
+fn mobile_config(home: &std::path::Path, address: &str) -> io::Result<TlsAcceptor> {
+    use rcgen::{CertificateParams, KeyPair, DnType, IsCa, BasicConstraints, KeyUsagePurpose, ExtendedKeyUsagePurpose};
+    use sha2::Digest;
+    use time::{Duration, OffsetDateTime};
+    let ip = address.parse::<std::net::Ipv4Addr>().map_err(io::Error::other)?;
+    let path = home.join(format!("mobile-{ip}.identity"));
+    let now = OffsetDateTime::now_utc().max(rcgen::date_time_ymd(2026, 12, 1));
+    let mut saved = match fs::read(&path) {
+        Ok(data) => data,
+        Err(e) if e.kind()==io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(e),
+    };
+    let invalid = || io::Error::other("invalid mobile identity");
+    if saved.is_empty() || i64::from_be_bytes(saved.get(..8).ok_or_else(invalid)?.try_into().unwrap()) <= now.unix_timestamp() {
+        let mut ca = CertificateParams::default();
+        ca.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
+        ca.distinguished_name.push(DnType::CommonName, format!("VerizonX {} {}", ip, &random_id()[..10]));
+        ca.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
+        ca.not_before = now - Duration::days(14);
+        ca.not_after = now + Duration::days(780);
+        let issuer = KeyPair::generate().map_err(io::Error::other)?;
+        let root = ca.self_signed(&issuer).map_err(io::Error::other)?;
+        let mut params = CertificateParams::new(vec![ip.to_string()]).map_err(io::Error::other)?;
+        params.distinguished_name.push(DnType::CommonName, ip.to_string());
+        params.not_before = now - Duration::days(14);
+        params.not_after = now + Duration::days(779);
+        params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+        params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+        let leaf = KeyPair::generate().map_err(io::Error::other)?;
+        let cert = params.signed_by(&leaf, &root, &issuer).map_err(io::Error::other)?;
+        // Only one leaf is issued; the signing key is never persisted.
+        drop(issuer);
+        saved = (now + Duration::days(775)).unix_timestamp().to_be_bytes().to_vec();
+        for item in [leaf.serialize_der(),cert.der().to_vec(),root.der().to_vec()] {
+            saved.extend_from_slice(&(item.len() as u32).to_be_bytes());
+            saved.extend_from_slice(&item);
+        }
+        snapshots::atomic(&path, &saved)?;
+    }
+    let mut parts = saved.get(8..).ok_or_else(invalid)?;
+    let mut next = || -> io::Result<&[u8]> {
+        let len = u32::from_be_bytes(parts.get(..4).ok_or_else(invalid)?.try_into().unwrap()) as usize;
+        let (item, rest) = parts[4..].split_at_checked(len).ok_or_else(invalid)?;
+        parts = rest;
+        Ok(item)
+    };
+    let tls = acceptor(next()?, next()?)?;
+    let root = next()?;
+    snapshots::atomic(&home.join("mobile-ca.crt"),root)?;
+    snapshots::atomic(&home.join("mobile-ca.sha256"),format!("{:x}\n",sha2::Sha256::digest(root)).as_bytes())?;
+    Ok(tls)
+}
+
+fn acceptor(key: &[u8], der: &[u8]) -> io::Result<TlsAcceptor> {
     // ring is the cross-compiled provider for i686 and x86_64.
     #[allow(deprecated)]
     let cfg = ServerConfig::builder_with_provider(
@@ -78,6 +136,8 @@ pub async fn start(app: App) -> io::Result<()> {
     if vm_disk::appliance() {
         let ip=net_lab::portal_ip();
         let shared=tokio::net::TcpListener::bind(format!("{ip}:8443")).await?;
+        #[cfg(feature="appliance")]
+        let tls = mobile_config(&home, &ip)?;
         let routes=router(app.clone())
             .layer(axum::Extension(Management))
             .layer(axum::Extension(PortalAdmin(ip)));
@@ -148,6 +208,21 @@ fn serve(listener: tokio::net::TcpListener, tls: TlsAcceptor, routes: Router, ad
             });
         }
     });
+}
+
+#[cfg(feature="appliance")]
+#[test]
+fn mobile_ca_survives_reboot_and_is_unique_per_device() {
+    let a = tempfile::tempdir().unwrap();
+    let b = tempfile::tempdir().unwrap();
+    mobile_config(a.path(), "10.0.0.1").unwrap();
+    let path = a.path().join("mobile-ca.crt");
+    let root = fs::read(&path).unwrap();
+    mobile_config(a.path(), "10.0.0.1").unwrap();
+    assert_eq!(fs::read(&path).unwrap(), root);
+    mobile_config(b.path(), "10.0.0.1").unwrap();
+    assert_ne!(fs::read(b.path().join("mobile-ca.crt")).unwrap(), root);
+    assert!(mobile_config(b.path(), "../outside").is_err());
 }
 
 #[tokio::test]

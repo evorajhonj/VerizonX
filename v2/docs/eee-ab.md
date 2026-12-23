@@ -1,5 +1,29 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 67: mobile admin before payment
+
+From the hotspot LAN open http://10.0.0.1/admin/ in a regular browser.
+The public entry page needs no coins, WAN, customer session or admin cookie.
+It cannot accept credentials or issue commands. Open secure admin uses HTTPS.
+The OS may still show its own captive network notification.
+
+For an owner phone that does not trust the appliance, use a private, isolated
+connection to obtain /admin/verizonx.crt. Never trust a file just because a
+hotspot page offers it. Compare its entire SHA-256 with Admin CA SHA256 on
+the physical appliance display before installation. On Windows use
+`Get-FileHash .\VerizonX.crt -Algorithm SHA256` and transfer that same
+verified file to the phone over a trusted connection. If the values differ,
+do not install or enter a password. Never install on customer devices.
+Trusting a root affects more than this site. Use the phone's certificate
+settings; remove obsolete roots when changing hardware or retiring the site.
+
+A per-address private issuer signs one server certificate. Its signing key
+is not written to disk. Only the public root is served by the LAN endpoint.
+The existing direct management identity is unchanged. Re-verify after a
+fresh install, subnet change, or renewal (on restart after 775 days).
+Admin sign-in still requires the owner account, and first enrollment is
+restricted to a private connection. No changes to internet forwarding.
+
 ## Build 66: single main vendo
 
 Use the signed build 66 .vxb via System > Updates on build 64 or later.
@@ -69,13 +93,13 @@ existing A/B updater only. An offline gateway cannot fetch a GitHub release.
 
 On an isolated LAN with DHCP, browse to http://10.0.0.1/ for customers or
 https://10.0.0.1/admin/ for management (replace the IP if configured).
-The HTTP /admin shortcut redirects to HTTPS. The device certificate is
-self-signed; verify it on a trusted cable before using a shared network.
+Since build 67 the HTTP /admin entry links to HTTPS without forcing a redirect. The device certificate is
+locally issued; verify it on a trusted cable before using a shared network.
 Every client in the configured LAN pool can reach login. Enroll privately
 before attaching customers. The old direct management endpoint remains for recovery.
 
 Run the monitor test with VX_SHARED_TEST=1 as well as VX_MONITOR_TEST=1
-to check portless HTTP, the HTTPS redirect, login and authenticated logs.
+to check portless HTTP, the mobile admin entry, login and authenticated logs.
 Online checks target the stable GitHub release; offline uploads require the same signing key.
 Staging is not installation: restart during downtime and verify the active build.
 

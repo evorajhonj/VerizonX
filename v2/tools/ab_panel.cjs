@@ -5,7 +5,10 @@ const [port,mode,out]=process.argv.slice(2);
 const http=process.env.VX_HTTP_PORT;
 const mapping=http ? "MAP 10.0.0.1:80 127.0.0.1:"+http+",MAP 10.0.0.1:443 127.0.0.1:"+port : "MAP 10.15.0.1:8788 127.0.0.1:"+port;
 const browser=await chromium.launch({args:["--no-proxy-server","--host-resolver-rules="+mapping]});
-const page=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1440,height:960}});
+const mobile=process.env.VX_MOBILE==="1";
+const page=await browser.newPage({ignoreHTTPSErrors:true,isMobile:mobile,hasTouch:mobile,
+  viewport:mobile?{width:375,height:812}:{width:1440,height:960}});
+page.on("pageerror",e=>console.error("Browser error:",e.message));
 page.setDefaultTimeout(35000)
 try{
  if(http){
@@ -15,7 +18,26 @@ try{
    assert.equal(page.url(),"http://10.0.0.1/");
  }
  await page.goto(http?"http://10.0.0.1/admin":"https://10.15.0.1:8788/admin/",{waitUntil:"domcontentloaded"});
- if(http) assert.equal(page.url(),"https://10.0.0.1/admin/");
+ if(http) {
+   assert.equal(page.url(),"http://10.0.0.1/admin");
+   assert.equal(await page.locator('input').count(),0);
+   const [download]=await Promise.all([
+     page.waitForEvent("download"),
+     page.locator("summary").click().then(()=>page.getByText("Download device certificate").click())
+   ]);
+   const ca=new (require("node:crypto").X509Certificate)(require("node:fs").readFileSync(await download.path()));
+   assert.ok(ca.ca);
+   await new Promise((resolve,reject)=>{
+     const sock=require("node:tls").connect({host:"127.0.0.1",port:Number(port),ca:ca.toString(),
+       checkServerIdentity:(_,cert)=>require("node:tls").checkServerIdentity("10.0.0.1",cert)},()=>{
+         sock.end();resolve();
+       });
+     sock.on("error",reject);
+   });
+   console.log("Unpaid admin entry and trusted device certificate for 10.0.0.1 verified");
+   await page.locator("a.open").click();
+   await page.waitForURL("https://10.0.0.1/admin/");
+ }
  await page.waitForSelector("#vx-user");
  if(process.env.VX_FIRST_SETUP==="1"){
    assert.equal(await page.locator("#vx-code,#vx-confirm").count(),0);
@@ -27,8 +49,15 @@ try{
  if(mode==="new") await page.getByRole("button",{name:"Set up later",exact:true}).click(); // published build 62 only
  await page.getByText("Overview",{exact:true}).first().waitFor({timeout:60000});
  if(process.env.VX_MONITOR_TEST==="1"){
+   if(mobile) {
+     await page.locator('[data-sidebar="trigger"]').first().tap();
+     console.log("Mobile admin dashboard opened at 375px");
+   }
    await page.getByText("System",{exact:true}).first().click();
-   await page.getByText("Updates",{exact:true}).last().click();
+   if(mobile){
+     await page.locator('aside button[role="combobox"]:visible').first().click();
+     await page.getByRole("option",{name:"Updates",exact:true}).click();
+   } else await page.getByText("Updates",{exact:true}).last().click();
    await page.getByRole("button",{name:"Check and stage update"}).waitFor();
    console.log("Dashboard and GitHub update control visible");
    assert.equal(await page.getByText("Stations",{exact:true}).count(),0);
@@ -37,7 +66,7 @@ try{
      const rejected=await page.evaluate(async()=> (await fetch("/api/v2/github-update",{method:"POST",headers:{"x-vx2":"local","x-confirm":"OFFLINE"},body:new Uint8Array(5000)})).status);
      assert.equal(rejected,400);
      const response=page.waitForResponse(r=>r.url().endsWith("/api/v2/github-update"),{timeout:150000});
-     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/main66/VerizonX-v2-eee-i686.vxb"));
+     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/mobile67/VerizonX-v2-eee-i686.vxb"));
      await page.getByRole("button",{name:"Continue",exact:true}).click();
      const res=await response;
      assert.equal(res.status(),200);

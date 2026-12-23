@@ -91,8 +91,11 @@ while :; do
         printf 'Storage     %s\nWAN         %s  %s\nLAN         %s\nUSB serial %s\n' "$data" "$w" "$ip4" "$l" "$readers"
         url=$(cat /tmp/vx-portal 2>/dev/null)
         admin_url=
-        [ -z "$url" ] || admin_url="https://${url#http://}admin/"
+        [ -z "$url" ] || admin_url="http://${url#http://}admin/"
         printf 'Admin       %s  %s\nPortal      %s  %s\n' "$admin" "$admin_url" "$portal" "$url"
+        if [ -r /etc/verizonx/mobile-ca.sha256 ]; then
+            printf 'Admin CA SHA256\n%s\n' "$(head -c64 /etc/verizonx/mobile-ca.sha256)"
+        fi
         printf '\nRecent events\n'
         tail -n 6 "$log"
     } >/dev/tty1

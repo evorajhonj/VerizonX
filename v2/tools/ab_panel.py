@@ -13,7 +13,7 @@ print("Working in",work,flush=True)
 os.chdir(work)
 disk=work/"disk"
 wan_test=monitor_only and os.environ.get("VX_WAN_TEST")=="1"
-with gzip.open(out.parent/("VerizonX-eee-i686-main66.img.gz" if wan_test else ("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz"))) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
+with gzip.open(out.parent/("VerizonX-eee-i686-mobile67.img.gz" if wan_test else ("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz"))) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
 salt=secrets.token_bytes(16)
 encoded=ctypes.create_string_buffer(256)
 fn=ctypes.CDLL("libargon2.so.1").argon2id_hash_encoded

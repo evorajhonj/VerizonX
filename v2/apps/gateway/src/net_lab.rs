@@ -65,8 +65,22 @@ async fn only_lan(
             StatusCode::FORBIDDEN.into_response()
         };
     }
-    if shared && request.method()==Method::GET && matches!(request.uri().path(),"/admin"|"/admin/") {
-        return Redirect::temporary(&format!("https://{ip}/admin/")).into_response();
+    if shared && request.method()==Method::GET {
+        let mut response = match request.uri().path() {
+            "/admin" | "/admin/" => Some(Html(include_str!("../../../ui/customer/mobile-admin.html")
+                .replace("{{IP}}", &ip)).into_response()),
+            "/admin/verizonx.crt" => Some(match fs::read("/etc/verizonx/mobile-ca.crt") {
+                Ok(der) => ([(header::CONTENT_TYPE,"application/x-x509-ca-cert"),
+                    (header::CONTENT_DISPOSITION,"attachment; filename=VerizonX.crt")],der).into_response(),
+                Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }),
+            _ => None,
+        };
+        if let Some(mut page) = response.take() {
+            page.headers_mut().insert(header::CACHE_CONTROL,"no-store".parse().unwrap());
+            page.headers_mut().insert(header::CONTENT_SECURITY_POLICY,"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'".parse().unwrap());
+            return page;
+        }
     }
     if request.headers().get(header::ORIGIN).is_some_and(|v| {
         v != format!(

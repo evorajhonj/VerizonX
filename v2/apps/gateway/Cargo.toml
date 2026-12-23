@@ -6,11 +6,12 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-appliance = ["vm-router"]
+appliance = ["vm-router","dep:time"]
 net-lab = []
 vm-router = ["net-lab","dep:tokio-rustls","dep:rcgen","dep:hyper","dep:hyper-util","dep:ring"]
 
 [dependencies]
+time = { version="0.3",optional=true }
 rcgen = { version="0.13",optional=true }
 ring = { version="0.17",optional=true }
 tokio-rustls = {version="0.26",default-features=false,features=["ring","tls12"],optional=true}
