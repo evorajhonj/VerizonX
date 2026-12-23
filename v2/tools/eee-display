@@ -85,13 +85,6 @@ while :; do
     if [ -s "$dir/events" ]; then
         cp "$dir/events" "$dir/next" && chown 0:20 "$dir/next" && chmod 640 "$dir/next" && mv "$dir/next" "$dir/current"
     fi
-    proof=/etc/verizonx/.verizonx-v2-lab/enrollment.txt
-    code=
-    if [ "$admin" = listening ] && [ -f "$proof" ] && [ ! -L "$proof" ];then
-        code=$(head -c64 "$proof")
-        case "$code" in *[!a-f0-9]*) code=;; esac
-        [ "${#code}" = 64 ] || code=
-    fi
     {
         printf '\033[H\033[2J[!] VerizonX   Linux %s   %s\n\n' "$(uname -r)" "$(date +%T)"
         printf '[!] %s\n\n' "$stage"
@@ -100,7 +93,6 @@ while :; do
         admin_url=
         [ -z "$url" ] || admin_url="https://${url#http://}admin/"
         printf 'Admin       %s  %s\nPortal      %s  %s\n' "$admin" "$admin_url" "$portal" "$url"
-        [ -z "$code" ] || printf 'Setup code (private):\n%s\n' "$code"
         printf '\nRecent events\n'
         tail -n 6 "$log"
     } >/dev/tty1

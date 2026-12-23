@@ -164,7 +164,7 @@ fn matches_ports(ports: &[Port], r: &Roles) -> bool {
             .into_iter()
             .all(|mac| valid(mac) && ports.iter().filter(|x| &x.mac == mac).count() == 1)
 }
-fn on_appliance() -> bool {
+pub(crate) fn on_appliance() -> bool {
     #[cfg(feature = "appliance")]
     { crate::vm_disk::appliance() }
     #[cfg(not(feature = "appliance"))]

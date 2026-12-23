@@ -332,7 +332,7 @@ pub struct SerialConfig {
     invert: bool,
 }
 pub fn config(db: &rusqlite::Connection) -> crate::Result<SerialConfig> {
-    Ok(db.query_row(
+    let mut cfg = db.query_row(
         "SELECT version,port,baud,billing,output,invert,promax FROM serial_profile JOIN serial_config USING(id) JOIN serial_gate USING(id) WHERE id=1",
         [],
         |r| {
@@ -348,7 +348,16 @@ pub fn config(db: &rusqlite::Connection) -> crate::Result<SerialConfig> {
                 invert:r.get(5)?,promax:r.get(6)?,
             })
         },
-    )?)
+    )?;
+    if cfg.version == 0 && cfg.port == "auto" && crate::setup::on_appliance()
+        && crate::auth::ready(db)? && mapping(db)?.counts == [1, 5, 10]
+        && crate::setup::serial_adapters().values().copied().eq(["CP210x"])
+    {
+        cfg.baud = 9600;
+        cfg.promax = true;
+        cfg.billing = true;
+    }
+    Ok(cfg)
 }
 pub fn configure(
     db: &mut rusqlite::Connection,
@@ -448,6 +457,7 @@ pub(crate) fn start_path(app: crate::App, path: std::ffi::OsString, billing: boo
                 continue;
             };
             let billing = if managed { cfg.billing } else { billing };
+            monitor.lock().unwrap().billing = billing;
             let candidate = if path == "auto" {
                 crate::setup::selected_reader(&cfg.port)
             } else {
@@ -498,7 +508,10 @@ pub(crate) fn start_path(app: crate::App, path: std::ffi::OsString, billing: boo
                     }
                     if path == "auto" && checked.elapsed() >= Duration::from_millis(500) {
                         checked = std::time::Instant::now();
-                        if crate::setup::selected_reader(&cfg.port).as_ref() != Some(&dev) {
+                        if crate::setup::selected_reader(&cfg.port).as_ref() != Some(&dev)
+                            || (managed && cfg.version == 0 && !config(&app.store.lock().unwrap().db)
+                                .is_ok_and(|next| next.billing == cfg.billing && next.baud == cfg.baud))
+                        {
                             break;
                         }
                     }

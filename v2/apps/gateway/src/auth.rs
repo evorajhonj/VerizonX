@@ -69,6 +69,9 @@ pub fn check_window(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 pub fn login(db: &mut Connection, proof: &Path, c: Credentials, now: i64) -> Result<String> {
+    login_inner(db, proof, c, now, false)
+}
+pub(crate) fn login_inner(db: &mut Connection, proof: &Path, c: Credentials, now: i64, private_setup: bool) -> Result<String> {
     let username = c.username.trim();
     if username.is_empty() || username.len() > 48 || c.password.len() > 256 {
         return Err(Error::Invalid);
@@ -84,7 +87,7 @@ pub fn login(db: &mut Connection, proof: &Path, c: Credentials, now: i64) -> Res
     let mut reporter = false;
     let mut consume = None;
     let ok = match (owner, c.setup_code) {
-        (None, Some(code)) => {
+        (None, code) if private_setup || code.is_some() => {
             if c.password.chars().count() < 15
                 || c.password.trim().is_empty()
                 || !username
@@ -93,8 +96,13 @@ pub fn login(db: &mut Connection, proof: &Path, c: Credentials, now: i64) -> Res
             {
                 return Err(Error::Invalid);
             }
-            let expected = std::fs::read_to_string(proof).map_err(|_| Error::Internal)?;
-            if expected.len() == 64 && digest(&code) == digest(&expected) {
+            let allowed = if private_setup {
+                code.is_none()
+            } else {
+                let expected = std::fs::read_to_string(proof).map_err(|_| Error::Internal)?;
+                expected.len() == 64 && digest(&code.unwrap_or_default()) == digest(&expected)
+            };
+            if allowed {
                 new_hash = Some(
                     Argon2::default()
                         .hash_password(c.password.as_bytes(), &SaltString::generate(&mut OsRng))

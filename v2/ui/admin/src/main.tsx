@@ -211,7 +211,7 @@ type Snapshot = {
   total_cents: number
 }
 
-type Boot = { viewer?: boolean; configured: boolean; signed_in: boolean }
+type Boot = { plug_play?: boolean; viewer?: boolean; configured: boolean; signed_in: boolean }
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -386,7 +386,7 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
   )
 }
 
-function SignIn({ setup }: { setup: boolean }) {
+function SignIn({ setup, plug }: { setup: boolean; plug?: boolean }) {
   const [recover, mode] = useState(false)
   const [showPass, setShowPass] = useState(false)
   const [showCode, setShowCode] = useState(false)
@@ -396,7 +396,7 @@ function SignIn({ setup }: { setup: boolean }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    if ((setup || recover) && data.get("password") !== data.get("confirm")) {
+    if (((setup && !plug) || recover) && data.get("password") !== data.get("confirm")) {
       setError("Passwords do not match.")
       return
     }
@@ -419,7 +419,7 @@ function SignIn({ setup }: { setup: boolean }) {
         challenge: data.get("challenge") || undefined,
         username: data.get("username"),
         password: data.get("password"),
-        setup_code: setup ? data.get("code") : undefined,
+        setup_code: setup && !plug ? data.get("code") : undefined,
       })
       client.setQueryData(["bootstrap"], await request<Boot>("bootstrap"))
       toast.success(setup ? "Admin account created" : "Signed in")
@@ -454,7 +454,7 @@ function SignIn({ setup }: { setup: boolean }) {
             </h1>
             <p className="text-xs text-muted-foreground leading-tight mt-0.5">
               {setup
-                ? "Initial setup"
+                ? plug ? "Private LAN only · First 10 minutes after boot" : "Initial setup"
                 : recover
                   ? "Use recovery key"
                   : "Sign in to continue"}
@@ -486,7 +486,7 @@ function SignIn({ setup }: { setup: boolean }) {
                 />
               </div>
             )}
-            {setup && (
+            {setup && !plug && (
               <div className="space-y-1.5">
                 <Label htmlFor="vx-code" className="text-xs">
                   Setup code
@@ -570,7 +570,7 @@ function SignIn({ setup }: { setup: boolean }) {
               </div>
             </div>
 
-            {(setup || recover) && (
+            {((setup && !plug) || recover) && (
               <div className="space-y-1.5">
                 <Label htmlFor="vx-confirm" className="text-xs">
                   Confirm password
@@ -2673,7 +2673,7 @@ function App() {
   ) : state.data.signed_in ? (
     <Dashboard />
   ) : (
-    <SignIn setup={!state.data.configured} />
+    <SignIn plug={state.data.plug_play} setup={!state.data.configured} />
   )
 }
 

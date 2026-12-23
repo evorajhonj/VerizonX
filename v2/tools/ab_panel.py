@@ -13,7 +13,7 @@ print("Working in",work,flush=True)
 os.chdir(work)
 disk=work/"disk"
 wan_test=monitor_only and os.environ.get("VX_WAN_TEST")=="1"
-with gzip.open(out.parent/("VerizonX-eee-i686-wan63.img.gz" if wan_test else ("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz"))) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
+with gzip.open(out.parent/("VerizonX-eee-i686-plug64.img.gz" if wan_test else ("VerizonX-eee-ab-monitor.img.gz" if monitor_only else "VerizonX-eee-ab-94-lab.img.gz"))) as src,disk.open("xb") as dst:shutil.copyfileobj(src,dst)
 salt=secrets.token_bytes(16)
 encoded=ctypes.create_string_buffer(256)
 fn=ctypes.CDLL("libargon2.so.1").argon2id_hash_encoded
@@ -32,8 +32,10 @@ def debug(cmd):
     return subprocess.check_output(["debugfs","-w","-R",cmd,"state.img"],stderr=subprocess.DEVNULL)
 debug("mkdir /live/.verizonx-v2-lab")
 path="/live/.verizonx-v2-lab/lab-v2.sqlite3"
-debug("write sample.db "+path)
-debug("set_inode_field "+path+" uid 65534")
+fresh=wan_test and os.environ.get("VX_FIRST_SETUP")=="1"
+if not fresh:
+    debug("write sample.db "+path)
+    debug("set_inode_field "+path+" uid 65534")
 with disk.open("r+b") as dst,open("state.img","rb") as src:
     dst.seek(493568*512)
     shutil.copyfileobj(src,dst)
@@ -84,7 +86,7 @@ def boot(mode):
                 if mode in ("stage","new","old") and "vxwan0: renamed" in txt:
                     try:
                         req=urllib.request.Request(f"https://127.0.0.1:{port}/api/v2/bootstrap",headers={"Host":"10.0.0.1" if os.environ.get("VX_HTTP_PORT") else "10.15.0.1:8788"})
-                        with urllib.request.urlopen(req,timeout=2,context=ssl._create_unverified_context()) as r: assert json.load(r)["configured"]
+                        with urllib.request.urlopen(req,timeout=2,context=ssl._create_unverified_context()) as r: assert json.load(r)["configured"] != fresh
                     except OSError:continue
                     time.sleep(6)
                     if wan_test:

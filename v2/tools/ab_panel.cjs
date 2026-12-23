@@ -15,6 +15,11 @@ try{
  }
  await page.goto(http?"http://10.0.0.1/admin":"https://10.15.0.1:8788/admin/",{waitUntil:"domcontentloaded"});
  if(http) assert.equal(page.url(),"https://10.0.0.1/admin/");
+ await page.waitForSelector("#vx-user");
+ if(process.env.VX_FIRST_SETUP==="1"){
+   assert.equal(await page.locator("#vx-code,#vx-confirm").count(),0);
+   assert.equal(await page.getByText("Create admin",{exact:true}).count()>=1,true);
+ }
  await page.fill("#vx-user","bench");
  await page.fill("#vx-pass",process.env.VX_PASSWORD);
  await page.press("#vx-pass","Enter");
@@ -25,6 +30,17 @@ try{
    await page.getByText("Updates",{exact:true}).last().click();
    await page.getByRole("button",{name:"Check and stage update"}).waitFor();
    console.log("Dashboard and GitHub update control visible");
+   if(process.env.VX_WAN_TEST==="1"){
+     const rejected=await page.evaluate(async()=> (await fetch("/api/v2/github-update",{method:"POST",headers:{"x-vx2":"local","x-confirm":"OFFLINE"},body:new Uint8Array(5000)})).status);
+     assert.equal(rejected,400);
+     const response=page.waitForResponse(r=>r.url().endsWith("/api/v2/github-update"),{timeout:150000});
+     await page.locator("#vx-firmware").setInputFiles(require("node:path").join(__dirname,"../artifacts/eee/plug64/VerizonX-v2-eee-i686.vxb"));
+     await page.getByRole("button",{name:"Continue",exact:true}).click();
+     const res=await response;
+     assert.equal(res.status(),200);
+     await page.getByText("Already on this build or newer.",{exact:true}).first().waitFor();
+     console.log("Unsigned upload rejected, signed same-build upload verified without reinstallation");
+   }
    const log=await page.evaluate(async()=> (await fetch("/api/v2/system-log")).json());
    console.log("Hardware events",log.rows?.map(r=>r.message));
    assert.ok(log.available && log.rows.some(r=>r.message.includes("Connect USB Ethernet")));

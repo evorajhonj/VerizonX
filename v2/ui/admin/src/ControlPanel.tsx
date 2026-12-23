@@ -2691,6 +2691,37 @@ export function ControlPanel({
                       lock(false)
                     }
                   }}>Check and stage update</Button>
+                  {system.updates.ab && (
+                    <div className="space-y-2 border-t pt-3">
+                      <label htmlFor="vx-firmware" className="text-sm font-medium">Offline firmware upload</label>
+                      <input id="vx-firmware" type="file" accept=".vxb" className="block w-full text-sm file:mr-3 file:rounded-md file:bg-secondary file:px-3 file:py-2 file:text-secondary-foreground"
+                        disabled={busy || system.updates.pending.length > 0}
+                        onChange={async (event) => {
+                          const file = event.currentTarget.files?.[0]
+                          event.currentTarget.value = ""
+                          if (!file) return
+                          if (!file.name.toLowerCase().endsWith(".vxb") || file.size < 128 || file.size > 33554432) {
+                            toast.error("Choose a signed .vxb firmware file up to 32 MiB.")
+                            return
+                          }
+                          if (!await dialogs.confirm({ title: "Stage offline firmware?", description: file.name + " · The signed update will start on the next restart." })) return
+                          lock(true)
+                          try {
+                            const response = await fetch("/api/v2/github-update", {
+                              method: "POST", body: file,
+                              headers: { "x-vx2": "local", "x-confirm": "OFFLINE", "Content-Type": "application/octet-stream" }
+                            })
+                            if (!response.ok) throw new Error("Upload rejected. Check the package, storage and admin session.")
+                            const result = await response.json()
+                            if (result.status === "staged") toast.success("Build " + result.sequence + " staged. Restart to apply.")
+                            else toast.info("Already on this build or newer.")
+                          } catch (error) {
+                            toast.error((error as Error).message)
+                          } finally { lock(false) }
+                        }} />
+                      <p className="text-xs text-muted-foreground">Signed Eee PC .vxb only · 32 MiB max · No internet required</p>
+                    </div>
+                  )}
                 </div>
               )}
               {!system.updates.pending.length ? (

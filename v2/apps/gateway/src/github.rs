@@ -136,9 +136,11 @@ fn download() -> io::Result<Option<Vec<u8>>> {
 }
 
 pub async fn stage(State(a): State<App>, req: Request) -> Result<Json<Value>> {
+    let confirm = req.headers().get("x-confirm").and_then(|x| x.to_str().ok());
+    let offline = confirm == Some("OFFLINE") && ab::enabled();
     if !vm_disk::appliance()
         || req.extensions().get::<Management>().is_none()
-        || req.headers().get("x-confirm").and_then(|x| x.to_str().ok()) != Some("GITHUB")
+        || (!offline && confirm != Some("GITHUB"))
     {
         return Err(Error::Invalid);
     }
@@ -154,14 +156,20 @@ pub async fn stage(State(a): State<App>, req: Request) -> Result<Json<Value>> {
     if home.join(file).exists() {
         return Err(Error::Conflict);
     }
-    // DNS and TLS run on blocking threads. A timed-out worker may finish later,
-    // but cannot stage anything or allow another concurrent download.
-    let worker = tokio::task::spawn_blocking(move || (_guard, download()));
-    let (_guard, result) = tokio::time::timeout(Duration::from_secs(165), worker)
-        .await
-        .map_err(|_| Error::Outage)?
-        .map_err(|_| Error::Internal)?;
-    let bytes = result.map_err(|_| Error::Outage)?;
+    let (_guard, bytes) = if offline {
+        let body = tokio::time::timeout(Duration::from_secs(120), axum::body::to_bytes(req.into_body(), MAX))
+            .await.map_err(|_| Error::Busy)?.map_err(|_| Error::Invalid)?;
+        (_guard, Some(body.to_vec()))
+    } else {
+        // DNS and TLS run on blocking threads. A timed-out worker may finish later,
+        // but cannot stage anything or allow another concurrent download.
+        let worker = tokio::task::spawn_blocking(move || (_guard, download()));
+        let (_guard, result) = tokio::time::timeout(Duration::from_secs(165), worker)
+            .await
+            .map_err(|_| Error::Outage)?
+            .map_err(|_| Error::Internal)?;
+        (_guard, result.map_err(|_| Error::Outage)?)
+    };
     let Some(data) = bytes else {
         return Ok(Json(json!({"status":"missing"})));
     };
@@ -205,7 +213,7 @@ pub async fn stage(State(a): State<App>, req: Request) -> Result<Json<Value>> {
             home,
             if full { "firmware" } else { "app" },
             seq,
-            "staged from GitHub",
+            if offline { "staged offline" } else { "staged from GitHub" },
             data.len(),
         );
         Ok(Json(json!({"status":"staged","sequence":seq})))

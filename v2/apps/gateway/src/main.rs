@@ -145,7 +145,7 @@ impl App {
         ledger::initialize(&mut db, epoch).map_err(|_| "Cannot initialize v2 lab database")?;
         slot_policy::load(&db, &dir).map_err(|_| "Invalid coin policy")?;
         let proof = dir.join("enrollment.txt");
-        if !auth::ready(&db).map_err(|_| "Missing setup state")? {
+        if !setup::on_appliance() && !auth::ready(&db).map_err(|_| "Missing setup state")? {
             let _ = fs::remove_file(&proof);
             let mut options = fs::OpenOptions::new();
             #[cfg(unix)]
@@ -309,19 +309,38 @@ async fn bootstrap(State(a): State<App>, h: HeaderMap) -> Result<Json<Value>> {
     let id = auth::identity(&h, ADMIN_COOKIE).ok();
     a.run(move|s,n|{
         let viewer=match &id{Some(k)=>business::viewer(&s.db,k,n)?,None=>false};
-        Ok(Json(json!({"configured":auth::ready(&s.db)?,"viewer":viewer,"signed_in":viewer||id.is_some_and(|v|auth::authorized(&s.db,&v,n).is_ok())})))
+        Ok(Json(json!({"plug_play":setup::on_appliance(),"configured":auth::ready(&s.db)?,"viewer":viewer,"signed_in":viewer||id.is_some_and(|v|auth::authorized(&s.db,&v,n).is_ok())})))
     }).await
 }
 async fn login(
     State(a): State<App>,
     h: HeaderMap,
     management: Option<axum::Extension<Management>>,
+    peer: Option<axum::Extension<std::net::SocketAddr>>,
+    shared: Option<axum::Extension<PortalAdmin>>,
     Json(mut c): Json<auth::Credentials>,
 ) -> Result<Response> {
     c.device = account::device(&h);
     let token = a
         .run(move |s, n| {
-            let token = auth::login(&mut s.db, &s.proof, c, n)?;
+            let token = if setup::on_appliance() && !auth::ready(&s.db)? {
+                let ip = peer.ok_or(Error::Unauthorized)?.0.ip();
+                let uptime = fs::read_to_string("/proc/uptime").unwrap_or_default();
+                let age = uptime.split_whitespace().next().and_then(|v| v.parse::<f64>().ok());
+                if management.is_none() || !age.is_some_and(|v| (0.0..600.0).contains(&v)) {
+                    return Err(Error::Unauthorized);
+                }
+                if shared.is_some() {
+                    let leases = fs::read_to_string("/tmp/vx-dhcp.leases").unwrap_or_default();
+                    let mut clients = leases.lines().filter_map(|l| l.split_whitespace().nth(2));
+                    if clients.next() != Some(ip.to_string().as_str()) || clients.next().is_some() {
+                        return Err(Error::Unauthorized);
+                    }
+                }
+                auth::login_inner(&mut s.db, &s.proof, c, n, true)?
+            } else {
+                auth::login(&mut s.db, &s.proof, c, n)?
+            };
             if management.is_some() && auth::authorized(&s.db, &auth::digest(&token), n).is_ok() {
                 if setup::confirm_trial(s, n).is_err() {
                     let _ = shop::log(&s.db, n, "System", "Could not confirm port trial", None);

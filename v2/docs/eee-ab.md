@@ -1,5 +1,30 @@
 # VerizonX v2 · Eee i686 BIOS A/B test
 
+## Build 64: private first login and offline updates
+
+Fresh Eee install: use VerizonX-eee-i686-plug64.img.gz on a spare disk only.
+Keep the public AP disconnected. Connect one admin computer directly to the
+USB LAN adapter using DHCP. Within ten minutes of boot open https://10.0.0.1/admin/
+and create a username and password (15 characters minimum). The shared endpoint
+requires the browser to be the sole DHCP lease. If necessary reboot privately
+and reconnect. This is first-claim enrollment: anyone alone on the LAN during
+that window could become owner. Only attach the AP after setting the password.
+Existing owners keep their login. Local development still uses enrollment.txt.
+
+One CP210x with factory serial settings and 1/5/10 pulse mapping enables
+PROMAX 9600 billing after enrollment. Saved overrides remain authoritative.
+Verify actual denominations before collecting money. Billing requires an
+active coin reservation and WAN checks. No SET output is driven automatically;
+the acceptor can still physically swallow coins without a gate.
+
+System > Updates > Offline firmware upload accepts a signed Eee A/B .vxb
+(up to 32 MiB) without WAN. Back up first, confirm staging, then restart.
+Do not upload a disk image or flash a .vxb. Earlier versions without this
+control cannot bootstrap offline upload from a file in their admin UI.
+
+For a fresh management login VM test set VX_FIRST_SETUP=1 instead of
+VX_SHARED_TEST=1 in the WAN test below.
+
 ## Build 63: automatic WAN recovery
 
 The wired profile watches vxwan0 carrier, clears the old lease on disconnect,
@@ -21,12 +46,12 @@ On an isolated LAN with DHCP, browse to http://10.0.0.1/ for customers or
 https://10.0.0.1/admin/ for management (replace the IP if configured).
 The HTTP /admin shortcut redirects to HTTPS. The device certificate is
 self-signed; verify it on a trusted cable before using a shared network.
-Every client in the configured LAN pool can reach login. Keep the setup
-code private. The old direct management endpoint remains for recovery.
+Every client in the configured LAN pool can reach login. Enroll privately
+before attaching customers. The old direct management endpoint remains for recovery.
 
 Run the monitor test with VX_SHARED_TEST=1 as well as VX_MONITOR_TEST=1
 to check portless HTTP, the HTTPS redirect, login and authenticated logs.
-Firmware packages must be signed .vxb assets on the stable GitHub release.
+Online checks target the stable GitHub release; offline uploads require the same signing key.
 Staging is not installation: restart during downtime and verify the active build.
 
 ## Local hardware monitor
@@ -42,8 +67,7 @@ guarantee a WAN address or internet access. USB serial detection identifies
 the adapter, not coin pulses. Listening means the local TCP socket is open.
 
 The six newest events appear on screen. The authenticated System Log reads
-up to 64 hardware events from RAM, cleared on reboot. The private enrollment
-code is only on the console, never in those events. Do not share photos of it.
+up to 64 hardware events from RAM, cleared on reboot. Build 64 does not display an enrollment code.
 
 VM check: set `VX_MONITOR_TEST=1` when running `tools/ab_panel.py` in the Eee
 test environment. It connects a virtual USB LAN adapter late and verifies

@@ -131,7 +131,7 @@ fn serve(listener: tokio::net::TcpListener, tls: TlsAcceptor, routes: Router, ad
             let Ok(guard) = limit.clone().try_acquire_owned() else {
                 continue;
             };
-            let service = hyper_util::service::TowerToHyperService::new(routes.clone());
+            let service = hyper_util::service::TowerToHyperService::new(routes.clone().layer(axum::Extension(peer)));
             let tls = tls.clone();
             tokio::spawn(async move {
                 let _guard = guard;
